@@ -79,7 +79,11 @@ SONDAS = [
      "check": "zmrt.llista == 'A'"},
     {"id": "zones_b", "ruta": "/api/zones?muni=08227", "espera_status": 200,
      "check": "zmrt.llista == 'B'"},
-    {"id": "geo_illes", "ruta": "/api/geo/illes", "espera_status": 200},
+        # geo/illes exige el parámetro muni (codi INE de 5 dígits) DESDE v66 — sin
+    # él la ruta responde 400 BAD_MUNI y la sonda quedaba en rojo permanente
+    # (3er fallo consecutivo → CRÍTICA A1 el 22-11). 07003 = Maó (Menorca):
+    # ejercita la ruta de illes con un municipio real.
+    {"id": "geo_illes", "ruta": "/api/geo/illes?muni=07003", "espera_status": 200},
 ]
 
 # Umbral A1: fallos CONSECUTIVOS de una sonda antes de escalar a CRÍTICA
