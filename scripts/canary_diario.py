@@ -5,7 +5,7 @@
 Ejecuta cada mañana (cron 05:00 UTC = 06:00 CET / 07:00 CEST):
   1. SONDAS API  (KPI-7): /api/health · /api/zones?muni=08019 (ZMRT A · índice
      canario de Barcelona) · /api/zones?muni=08227 (ZMRT B · Sant Martí Sarroca,
-     honesto FORA_ABAST_PILOT) · /api/geo/illes.
+     honesto honesto FORA_ABAST_PILOT) · /api/geo/illes?muni=07003 (Maó, Illes Balears).
   2. KPIs DE BD  (sin tocar datos, solo SELECT): KPI-1 frescura por fuente
      (ImportRun) · KPI-2 completitud · KPI-3 tasa de error 90 d · KPI-4 validez
      geográfica (ST_IsValid) · KPI-6 cobertura · conteos estructurales (947
