@@ -2,6 +2,22 @@
 
 Data: 2026-11-03 · Base: v0.5.0 (v9) + alineació d'arquitectura + Fase 1 completa
 
+## v75.0 — Autodiagnòstic d'email a /api/health (?email_probe=CRON_SECRET) — 2026-11-27
+
+Incidència: els emails d'alta de la web no arriben però l'API sempre responde
+`ok:true` (el enviament és fire-and-forget i l'error només queda a EmailLog).
+Per diagnosticar sense accés al panell ni a la BD:
+
+- **`GET /api/health?email_probe=<CRON_SECRET>`**: afegeix el camp
+  «emailProbe» amb una prova REAL contra l'API de Resend — clau vàlida/invàlida
+  (401) o restringida (403), remitent efectiu (MAIL_FROM o el default
+  onboarding@resend.dev), estat de verificació dels dominis (GET /domains si la
+  clau té permís de lectura) i el missatge d'error literal de Resend. El
+  destinatari de la prova és el propi remitent (self-send inofensiu).
+- **Seguretat**: gated amb CRON_SECRET (el mateix dels crons de vercel.json),
+  comparació en temps constant, mai retorna la clau ni secrets. Sense el
+  paràmetre la resposta és idèntica a l'anterior (canari/uptime intactes).
+
 ## v74.0 — Manteniment: fix de l'artifact del canari + MAIL_FROM configurable (Resend) — 2026-11-27
 
 Correccions d'explotació derivades de la incidència del canari del 22-24 nov

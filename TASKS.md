@@ -3,8 +3,9 @@
 Prioridad: **P0** bloquea / verificar primero · **P1** importante · **P2** mejora.
 Ninguna tarea cambia el diseño visual sin tu autorización explícita.
 
-## Mantenimiento de datos — incidentes de explotación (v73/v74)
+## Mantenimiento de datos — incidentes de explotación (v73/v74/v75)
 - [x] **v73 (propietario, 23-11, via web editor)**: sonda `geo_illes` corregida a `/api/geo/illes?muni=07003` — desde v66 el endpoint exige `?muni=` y la sonda lo llamaba desnudo (400 permanente → A1 CRÍTICA 22-11 → digest nunca enviado). CI verde, canario 21s.
+- [x] **v75 (27-11)**: autodiagnóstico de email en `/api/health?email_probe=<CRON_SECRET>` — prueba REAL contra Resend (clave válida, dominio verificado, MAIL_FROM efectivo, error literal) sin login ni acceso a BD. El alta de la web responde `ok:true` aunque el envío falle (fire-and-forget); el error queda en EmailLog (visible en #/admin → Correus).
 - [x] **v74 (27-11)**: artifact `canario-informe`/`dogc-informe`/`trimestral-informes` subía vacío desde la v70 (`scripts/.informes_canario/` es un directorio oculto y upload-artifact@v4 lo excluye por defecto) → `include-hidden-files: true`. + `MAIL_FROM: ${{ secrets.MAIL_FROM }}` en los 7 steps que envían email + guard de MAIL_FROM vacío en `envia_alerta.py` (selftest 16/16).
 - [ ] **Propietario (pendiente #1, BD)**: secret Repository `DATABASE_URL` = DSN **Session pooler** de Supabase (`postgresql://postgres.<REF>:<PW>@aws-0-eu-west-2.pooler.supabase.com:5432/postgres?sslmode=require`). El actual apunta a la conexión directa `db.*.supabase.co` (solo IPv6, inalcanzable desde runners GitHub → `OperationalError` → alerta A7-db MEDIA desde 24-11). Verificar tras el cambio: log del canario con `host=aws-0-eu-west-2.pooler...`.
 - [ ] **Propietario (pendiente #2, email alertas)**: verificar dominio `preureal.com` en Resend (Domains → Add domain → registros DNS → Verify) + secret Repository `MAIL_FROM` = `PreuReal Datos <datos@preureal.com>` (requiere v74 en main). Mientras no esté verificado: `ALERT_EMAIL_TO` debe ser exactamente el email de la cuenta Resend y el remitente será onboarding@resend.dev.
