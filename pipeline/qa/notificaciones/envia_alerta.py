@@ -81,7 +81,9 @@ def enviar_por_resend(asunto: str, html: str, to: list[str]) -> tuple[bool, str]
     api_key = os.environ.get("RESEND_API_KEY", "")
     if not api_key:
         return False, "RESEND_API_KEY no definida — modo seco"
-    remitente = os.environ.get("MAIL_FROM", "PreuReal Datos <onboarding@resend.dev>")
+    # MAIL_FROM vacío se trata como no definido (los secrets de Actions llegan
+    # como "" cuando no existen) → cae al remitente por defecto.
+    remitente = os.environ.get("MAIL_FROM") or "PreuReal Datos <onboarding@resend.dev>"
     payload = json.dumps({"from": remitente, "to": to, "subject": asunto,
                           "html": html}).encode("utf-8")
     req = urllib.request.Request(

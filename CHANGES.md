@@ -2,6 +2,33 @@
 
 Data: 2026-11-03 · Base: v0.5.0 (v9) + alineació d'arquitectura + Fase 1 completa
 
+## v74.0 — Manteniment: fix de l'artifact del canari + MAIL_FROM configurable (Resend) — 2026-11-27
+
+Correccions d'explotació derivades de la incidència del canari del 22-24 nov
+(digest mai enviat). Tot additiu: cap canvi d'endpoints, disseny, plans,
+preus ni textos legals; vercel.json i ci.yml intactes.
+
+- **Fix artifact «canario-informe»** (i dogc/trimestral): el directori
+  `scripts/.informes_canario/` és ocult (comença amb punt) i
+  `actions/upload-artifact@v4` exclou els fitxers ocults per defecte → des de
+  la v70 cap informe s'havia pujat mai («No files were found» a cada run).
+  Fix: `include-hidden-files: true` als 3 steps d'artifact.
+- **MAIL_FROM configurable**: `mantenimiento.yml` ara passa
+  `MAIL_FROM: ${{ secrets.MAIL_FROM }}` als 7 steps que envien email
+  (canari · dogc · digest setmanal · NO-GO trimestral · staging FALLA ·
+  canari post-càrrega · email d'èxit). Motiu: amb el remitent per defecte
+  `onboarding@resend.dev`, Resend només deixa enviar al propietari del compte
+  → «HTTP 403 Forbidden» a tota alerta amb un altre destinatari (incidència
+  22-27 nov). Amb `MAIL_FROM=PreuReal Datos <datos@preureal.com>` i el domini
+  verificat a Resend, les alertes surten a qualsevol destinatari.
+- **`envia_alerta.py`**: MAIL_FROM buit es tracta com a no definit (els
+  secrets de Actions arriben com a cadena buida quan no existeixen) → cau al
+  remitent per defecte sense trencar cap enviament. Selftest 16/16 verd.
+- Context v73 (hotfix del propietari, 23-11 via web editor): sonda
+  `geo_illes` corregida a `/api/geo/illes?muni=07003` — des de la v66
+  l'endpoint exigeix `?muni=` i la sonda original el cridava nu (400
+  permanent → A1 CRÍTICA el 22-11 i digest mai enviat).
+
 ## v72.0 — Fase P2.1 del pla de manteniment: staging permanent i porta C11/C12 automatitzada — 2026-11-20
 
 Primer bloc de la fase «P2 · Automatització total» del pla de manteniment
