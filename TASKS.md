@@ -3,6 +3,19 @@
 Prioridad: **P0** bloquea / verificar primero · **P1** importante · **P2** mejora.
 Ninguna tarea cambia el diseño visual sin tu autorización explícita.
 
+## Auditoría estado web 28-12-2026 (v54→v75) — informe: `AUDITORIA_ESTAT_WEB_2026-12-28.md`
+Veredicto: P0=0 · P1=1 (proceso) · P2=8 · P3=6. Producción = v75 verificada en vivo (20+ sondas verdes). tsc 0 · eslint 0 · 413 tests (100 % pass en aislamiento).
+- [ ] **P1**: añadir los 9 ficheros de test fuera de CI a la lista per-file de `ci.yml` (`entorn features_v60 geo how_full_v59 plans_fase1 plans_fase2 stats_v60 uiux_v60 zones_buscador`) — hoy una regresión en plans FASE 2, zonas ZMRT o buscador invers no rompería CI.
+- [ ] **P2**: favicon (`app/icon.svg`) + `og:image` 1200×630 (C-1 del 17-11, sigue abierto).
+- [ ] **P2**: `preconnect` a `geoserveis.icgc.cat` (D-2, sigue abierto).
+- [ ] **P2**: paginar/recortar payloads `/api/zones` (303 KB) y `/api/geo/illes` (346 KB) para Barcelona.
+- [ ] **P2**: guarda de test que exija `rateLimit` (o comentario) en cada `_impl` pública (B-2).
+- [ ] **P2 (decisión de producto)**: cuándo invocar `clearEmailFirstDraft` (C-2) — hasta entonces no se elimina.
+- [ ] **P2**: CSP con nonce en vez de `'unsafe-inline'` (F-C1).
+- [ ] **P3**: limpieza de 6 símbolos muertos (`quotaForPlan`, `seriesColor`, `deltaTone`, `deltaChipCls`, `hasCoberturaZones`, `RENT_SCALE`+`rentBandColor` como export) — PR único de bajo riesgo.
+- [ ] **P3**: `npm audit fix` (semver ReDoS moderada transitiva de Next) + documentar `ADMIN_BOOTSTRAP_CODE` en `.env.production.example` + evaluar retirar `package-lock.json` (proyecto estandarizado en bun).
+- [x] **Verificado hoy, sin acción**: `-1` en `valoracionsMonth` de producción = FASE 2 publicada (coherente plans.ts/BD/tests) · gate `email_probe` correcto · rate limits register 8/min y magic-link 5/min · `/design` noindex · aria-live en resultados · 0 secrets en repo · 0 dependencias muertas · 21 modelos Prisma usados · 106 rutas dispatcher.
+
 ## Mantenimiento de datos — incidentes de explotación (v73/v74/v75)
 - [x] **v73 (propietario, 23-11, via web editor)**: sonda `geo_illes` corregida a `/api/geo/illes?muni=07003` — desde v66 el endpoint exige `?muni=` y la sonda lo llamaba desnudo (400 permanente → A1 CRÍTICA 22-11 → digest nunca enviado). CI verde, canario 21s.
 - [x] **v75 (27-11)**: autodiagnóstico de email en `/api/health?email_probe=<CRON_SECRET>` — prueba REAL contra Resend (clave válida, dominio verificado, MAIL_FROM efectivo, error literal) sin login ni acceso a BD. El alta de la web responde `ok:true` aunque el envío falle (fire-and-forget); el error queda en EmailLog (visible en #/admin → Correus).
