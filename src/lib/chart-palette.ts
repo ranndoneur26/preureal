@@ -29,7 +29,7 @@ export const CHART_EMBER = "#e8673c";
 export const CHART_EMBER_DEEP = "#d95a31";
 
 /** Escala de renda vigent (€/mes) compartida per comparador i mapa. */
-export const RENT_SCALE = ["#63b57c", "#93c47d", "#e5c46a", "#e89a4b", "#dd5a35"] as const;
+const RENT_SCALE = ["#63b57c", "#93c47d", "#e5c46a", "#e89a4b", "#dd5a35"] as const;
 
 /** Color dels llindars de la escala de renda (550/700/850/1000 €/mes). */
 export function rentBandColor(rent: number): string {
@@ -52,11 +52,4 @@ export type DeltaTone = "up" | "down" | "flat";
 export function deltaTone(pct: number | null | undefined): DeltaTone {
   if (pct == null || !Number.isFinite(pct) || pct === 0) return "flat";
   return pct > 0 ? "up" : "down";
-}
-
-/** Classe Tailwind del xip de variació segons el to (controlat, mai saturat). */
-export function deltaChipCls(tone: DeltaTone): string {
-  if (tone === "up") return "bg-ambersoft2 text-ambertext";
-  if (tone === "down") return "bg-mintsoft text-green2";
-  return "bg-sand text-stone";
 }

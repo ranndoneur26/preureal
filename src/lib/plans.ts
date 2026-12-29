@@ -142,11 +142,6 @@ export function planName(plan: PlanId, locale: "ca" | "es"): string {
   return names[plan][locale === "es" ? 1 : 0];
 }
 
-/** Quota del pla segons la configuració efectiva. */
-export async function quotaForPlan(plan: PlanId): Promise<number> {
-  return (await getPlanSettings())[plan].quotaMonth;
-}
-
 /** true si el usuario tiene la consulta gratuita disponible este mes.
  *  v31: cuenta SubscriptionUsage DETAIL_QUERY — la MISMA fuente atómica que
  *  consumeDetailQuery() aplica en /api/lookup — para que la cifra mostrada

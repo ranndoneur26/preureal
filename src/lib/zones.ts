@@ -100,14 +100,3 @@ export async function getZonesByMuni(muni5: string): Promise<ZoneRow[]> {
     }));
   });
 }
-
-/** Munis amb cobertura del buscador (pilot carregat) — per a notes d'honestedat. */
-export async function hasCoberturaZones(muni5: string): Promise<boolean> {
-  return cached(`zones:cobert:${muni5}`, 600_000, async () => {
-    const rows = await db.$queryRaw<Array<{ ok: boolean }>>`
-      SELECT EXISTS(
-        SELECT 1 FROM geo.dades_lloguer_agregades WHERE "muni5" = ${muni5}
-      ) AS ok`;
-    return Boolean(rows[0]?.ok);
-  });
-}
