@@ -134,6 +134,27 @@ export function buildPriceCheck(input: PriceCheckInput): PriceCheckResult {
 
 export type NormState = "OK" | "PENDING" | "ALERT" | "INFO" | "NA";
 
+/**
+ * Taula mensual de l'IRAV (variació interanual %, índex oficial de l'INE,
+ * Llei 12/2023 DA 11ª). Només s'hi entren valors PUBLICATS i contrastats amb
+ * la notícia de l'INE (es publica cap al dia 15 del mes següent): mai
+ * s'interpola ni s'inventa cap mes. Font: NORM_FACTS.iravSource.
+ * octubre 2026: la premsa apunta 2,57 % (DIARIO de Avisos, 11-2026) — NO
+ * s'entra a la taula fins que es confirmi directament a l'INE.
+ */
+export const IRAV_MONTHLY: ReadonlyArray<{
+  period: string;
+  pct: number;
+  publishedAt: string | null;
+}> = [
+  { period: "setembre 2026", pct: 2.54, publishedAt: null },
+  { period: "novembre 2026", pct: 2.32, publishedAt: "2026-12-15" },
+];
+
+/** Últim valor IRAV publicat (darrer element de la taula): font única per a
+ *  NORM_FACTS i per a tota la UI — afegir el mes nou a la taula actualitza-ho tot. */
+const IRAV_LAST = IRAV_MONTHLY[IRAV_MONTHLY.length - 1];
+
 /** Fets normatius vigents, amb font i data — revisar quan canviïn les normes. */
 export const NORM_FACTS = {
   /** Resolucions vigents de zones tensades: 1a tanda prorrogada (118) + 2a
@@ -158,10 +179,28 @@ export const NORM_FACTS = {
    *  zona tensada). Consulta oficial: calculadora MIVAU. */
   serpaviSource: "https://www.mivau.gob.es/vivienda/calculadora-precio-alquiler",
   granTenedorSource: "Ley 29/1994 (LAU), art. 2 (gran tenedor: 10+ vivendes; o 5+ en la mateixa zona)",
-  /** Actualització anual de renta: IRAV (INE), Llei 12/2023 DA 11ª / LAU art. 18. */
+  /** Actualització anual de renta: IRAV (INE), Llei 12/2023 DA 11ª / LAU art. 18.
+   *  Sens clàusula d'actualització la renda NO s'actualitza (art. 18.1 LAU). */
   iravSource: "https://www.ine.es/dyngs/INEbase/es/operacion.htm?c=Estadistica_C&cid=1254746177317",
-  iravLatestPct: 2.54,
-  iravLatestPeriod: "setembre 2026 (aplicable a l'actualització de novembre de 2026)",
+  iravLatestPct: IRAV_LAST.pct,
+  iravLatestPeriod: IRAV_LAST.publishedAt
+    ? `${IRAV_LAST.period} (publicat el ${IRAV_LAST.publishedAt.split("-").reverse().join("-")})`
+    : IRAV_LAST.period,
+  /** Límit extraordinari de l'actualització anual (RDL 29/2026, de 6 d'octubre,
+   *  disposició final 6a — BOE núm. 249 de 7-10-2026, en vigor el 8-10-2026):
+   *  contractes d'habitatge (LAU) amb anualitat de vigència entre 8-10-2026 i
+   *  31-12-2027 — (a) renta superior al màxim del sistema d'índexs de preus de
+   *  referència → cap increment; (b) en la resta de casos, l'increment que
+   *  resulti del nou pacte entre les parts i, sense nou pacte, màxim +2 %.
+   *  Aplica a TOTS els contractes d'habitatge, siguin o no zona tensada
+   *  (text contrastat amb el resum de Notarios y Registradores i el text
+   *  publicat a Noticias Jurídicas; text BOE pendent de revisió directa). */
+  updateCapSource:
+    "Real Decreto-ley 29/2026, de 6 de octubre, disposición final sexta (BOE núm. 249 de 7-10-2026, BOE-A-2026-20823)",
+  updateCapUrl: "https://www.boe.es/eli/es/rdl/2026/10/06/29",
+  updateCapFrom: "2026-10-08",
+  updateCapTo: "2027-12-31",
+  updateCapPct: 2,
   /** Els contractes de temporada (LAU art. 3) i lloguer d'habitació no tenen
    *  el límit de renta de l'art. 17.2; tenen altres regles (durada màxima). */
   temporadaSource: "Ley 29/1994 (LAU), art. 3 (uso distinto de vivienda habitual)",
@@ -224,6 +263,10 @@ export interface NormativeResult {
  *    les dades consultades» (resta de comprovacions queden pendents).
  *  - Zona NO tensada → la comparació de renta anterior no aplica (lloguer lliure
  *    d'habitatge nou, però l'actualització anual IRAV sempre aplica).
+ *  - Límit extraordinari de l'actualització (RDL 29/2026, DF 6a: anualitats
+ *    entre 8-10-2026 i 31-12-2027): INFO per a habitatge amb dates i condicions
+ *    (sense nou pacte, màx. +2 %; renta sobre el màxim de l'índex de
+ *    referència, cap pujada); NA fora de contractes d'habitatge.
  */
 export function buildNormative(
   input: AnalitzaInput,
@@ -271,6 +314,14 @@ export function buildNormative(
 
   // 4) actualització anual (IRAV) — sempre informatiu
   checks.push({ id: "ACTUALITZACIO_IRAV", state: "INFO", detail: "IRAV_VIGENT" });
+
+  // 5) límit extraordinari de l'actualització anual (RDL 29/2026, DF 6a):
+  //    només contractes d'habitatge; informatiu, amb dates i condicions.
+  checks.push({
+    id: "LIMIT_EXTRAORDINARI",
+    state: isHabitatge ? "INFO" : "NA",
+    detail: isHabitatge ? "RDL29_2026_2PC" : "RDL29_2026_FORA_VIVENDA",
+  });
 
   return {
     tense,
