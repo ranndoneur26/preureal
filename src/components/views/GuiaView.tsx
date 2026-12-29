@@ -75,7 +75,8 @@ const S = {
     s4t: "Actualització de la renda",
     s4: [
       "La renda es pot actualitzar un cop l'any en la data que consti al contracte, segons l'índex que s'hi hagi pactat.",
-      "Si el contracte no diu res, s'aplica l'IPC general (art. 18 LAU).",
+      "Si el contracte no diu res sobre actualització, la renda NO s'actualitza (art. 18.1 LAU): no hi ha cap índex per defecte. Si hi ha clàusula, la pujada anual no pot superar la variació de l'IRAV de l'INE (últim valor: 2,32 %, novembre de 2026).",
+      "Límit extraordinari (RDL 29/2026, disposició final 6a): per a les anualitats que caiguin entre el 8-10-2026 i el 31-12-2027, si la renda és superior al màxim de l'índex de referència no hi ha cap pujada; en la resta de casos val el que es pacti de nou i, sense nou pacte, màxim +2 %.",
       "Hi ha límits temporals i un índex de referència estatal que poden afectar l'actualització: consulta el text vigent de la LAU i el DOGC/BOE abans d'acceptar una clàusula d'actualització agressiva.",
       "A municipis amb àrea de mercat residencial tensat (resolucions del Departament de Territori) hi ha límits adicionals sobre la renda dels nous contractes.",
     ],
@@ -98,6 +99,8 @@ const S = {
     s7t: "Fonts oficials",
     fonts: [
       { t: "LAU — Llei 29/1994, text consolidat (BOE)", u: "https://www.boe.es/buscar/act.php?id=BOE-A-1994-14703" },
+      { t: "RDL 29/2026 — límit extraordinari de l'actualització de la renda (BOE)", u: "https://www.boe.es/eli/es/rdl/2026/10/06/29" },
+      { t: "IRAV — índex d'actualització anual de la renda (INE)", u: "https://www.ine.es/dyngs/INEbase/es/operacion.htm?c=Estadistica_C&cid=1254746177317" },
       { t: "Incasòl — registre de fiances de lloguer (Gencat)", u: "https://incasol.gencat.cat/" },
       { t: "Agència de l'Habitatge de Catalunya", u: "https://habitatge.gencat.cat/" },
       { t: "Ministerio de Vivienda y Agenda Urbana", u: "https://www.vivienda.gob.es/" },
@@ -168,7 +171,8 @@ const S = {
     s4t: "Actualización de la renta",
     s4: [
       "La renta se puede actualizar una vez al año en la fecha que conste en el contrato, según el índice que se haya pactado.",
-      "Si el contrato no dice nada, se aplica el IPC general (art. 18 LAU).",
+      "Si el contrato no dice nada sobre actualización, la renta NO se actualiza (art. 18.1 LAU): no hay ningún índice por defecto. Si hay cláusula, la subida anual no puede superar la variación del IRAV del INE (último valor: 2,32 %, noviembre de 2026).",
+      "Límite extraordinario (RDL 29/2026, disposición final 6ª): para las anualidades que caigan entre el 8-10-2026 y el 31-12-2027, si la renta es superior al máximo del índice de referencia no hay subida; en el resto de casos vale lo que se pacte de nuevo y, sin nuevo pacto, máximo +2 %.",
       "Hay límites temporales y un índice de referencia estatal que pueden afectar la actualización: consulta el texto vigente de la LAU y el DOGC/BOE antes de aceptar una cláusula de actualización agresiva.",
       "En municipios con área de mercado residencial tensionado (resoluciones del Departamento de Territorio) hay límites adicionales sobre la renta de los nuevos contratos.",
     ],
@@ -191,6 +195,8 @@ const S = {
     s7t: "Fuentes oficiales",
     fonts: [
       { t: "LAU — Ley 29/1994, texto consolidado (BOE)", u: "https://www.boe.es/buscar/act.php?id=BOE-A-1994-14703" },
+      { t: "RDL 29/2026 — límite extraordinario de la actualización de la renta (BOE)", u: "https://www.boe.es/eli/es/rdl/2026/10/06/29" },
+      { t: "IRAV — índice de actualización anual de la renta (INE)", u: "https://www.ine.es/dyngs/INEbase/es/operacion.htm?c=Estadistica_C&cid=1254746177317" },
       { t: "Incasòl — registro de fianzas de alquiler (Gencat)", u: "https://incasol.gencat.cat/" },
       { t: "Agencia de la Vivienda de Cataluña", u: "https://habitatge.gencat.cat/" },
       { t: "Ministerio de Vivienda y Agenda Urbana", u: "https://www.vivienda.gob.es/" },

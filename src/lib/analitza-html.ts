@@ -124,8 +124,16 @@ export const NORM_CHECK_LABELS: Record<string, { ca: string; es: string }> = {
     es: "El límite del sistema estatal (SERPAVI) para grandes tenedores no aplica a esta combinación de municipio y tipo de contrato.",
   },
   "ACTUALITZACIO_IRAV|IRAV_VIGENT": {
-    ca: "Actualització anual de la renda durant el contracte: màxim IRAV (índex oficial de l'INE; últim valor +2,54 %, setembre 2026). Contractes signats després del 26-5-2023.",
-    es: "Actualización anual de la renta durante el contrato: máximo IRAV (índice oficial del INE; último valor +2,54 %, septiembre 2026). Contratos firmados tras el 26-5-2023.",
+    ca: "Actualització anual de la renda durant el contracte: només si el contracte ho pacta (art. 18.1 LAU: sense clàusula, la renda no s'actualitza; cap índex per defecte). Amb clàusula, la pujada no pot superar la variació anual de l'IRAV de l'INE (últim valor +2,32 %, novembre 2026, publicat el 15-12-2026).",
+    es: "Actualización anual de la renta durante el contrato: solo si el contrato lo pacta (art. 18.1 LAU: sin cláusula, la renta no se actualiza; ningún índice por defecto). Con cláusula, la subida no puede superar la variación anual del IRAV del INE (último valor +2,32 %, noviembre 2026, publicado el 15-12-2026).",
+  },
+  "LIMIT_EXTRAORDINARI|RDL29_2026_2PC": {
+    ca: "Límit extraordinari de l'actualització (RDL 29/2026, disposició final 6a, en vigor el 8-10-2026): per a les anualitats de vigència entre el 8-10-2026 i el 31-12-2027, si la renda és superior al màxim del sistema d'índexs de preus de referència no procedeix cap increment; en la resta de casos, l'increment és el que resulti del nou pacte entre les parts i, sense nou pacte, màxim +2 %. Aplica a tots els contractes d'habitatge, siguin o no zona tensada.",
+    es: "Límite extraordinario de la actualización (RDL 29/2026, disposición final 6ª, en vigor el 8-10-2026): para las anualidades de vigencia entre el 8-10-2026 y el 31-12-2027, si la renta es superior al máximo del sistema de índices de precios de referencia no procede incremento alguno; en el resto de casos, el incremento es el que resulte del nuevo pacto entre las partes y, sin nuevo pacto, máximo +2 %. Aplica a todos los contratos de vivienda, sean o no zona tensionada.",
+  },
+  "LIMIT_EXTRAORDINARI|RDL29_2026_FORA_VIVENDA": {
+    ca: "El límit extraordinari de l'actualització (RDL 29/2026, disposició final 6a) només aplica a contractes d'arrendament d'habitatge (LAU): en aquest tipus de contracte no aplica.",
+    es: "El límite extraordinario de la actualización (RDL 29/2026, disposición final 6ª) solo aplica a contratos de arrendamiento de vivienda (LAU): en este tipo de contrato no aplica.",
   },
 };
 

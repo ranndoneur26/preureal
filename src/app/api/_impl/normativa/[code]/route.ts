@@ -16,7 +16,10 @@ import { NORM_FACTS, SERPAVI_URL, ORIENTATION_DISCLAIMER, tensePublicacio } from
  *  - Àrees tensades: Municipality.isTense/tenseList + NORM_FACTS.tenseResolutions
  *    (TER/2408/2024 2a tanda · TER/3739/2026 i TER/3740/2026, DOGC 19-10-2026
  *    i núm. 9196 de 3-7-2024 — 302 municipis, auditoria v69).
- *  - IRAV (INE, Llei 12/2023 DA 11ª): NORM_FACTS.iravLatestPct/iravLatestPeriod.
+ *  - IRAV (INE, Llei 12/2023 DA 11ª): NORM_FACTS.iravLatestPct/iravLatestPeriod
+ *    + taula mensual IRAV_MONTHLY (últim valor publicat).
+ *  - Límit extraordinari de l'actualització anual (RDL 29/2026, DF 6a):
+ *    NORM_FACTS.updateCap* amb dates 8-10-2026 → 31-12-2027 i condicions.
  *  - Gran tenedor/SERPAVI (RDL 29/2026): NORM_FACTS + SERPAVI_URL (MIVAU).
  *  - Límits de contracte (LAU art. 17.2, temporada art. 3) i amiant (3-10-2026).
  *
@@ -78,6 +81,11 @@ export async function GET(
       ? Math.round(((mun.rentLatest - mun.rentPrevYear) / mun.rentPrevYear) * 1000) / 10
       : null;
 
+  // Límit extraordinari RDL 29/2026 (DF 6a): vigent si avui cau dins la finestra
+  // legal (comparació de dates ISO AAAA-MM-DD, segures lexicogràficament).
+  const avui = new Date().toISOString().slice(0, 10);
+  const capVigent = avui >= NORM_FACTS.updateCapFrom && avui <= NORM_FACTS.updateCapTo;
+
   return NextResponse.json({
     municipi: {
       code: mun.code,
@@ -110,6 +118,24 @@ export async function GET(
       pct: NORM_FACTS.iravLatestPct,
       periode: NORM_FACTS.iravLatestPeriod,
       font: NORM_FACTS.iravSource, // INE — actualització anual de renta (Llei 12/2023 DA 11ª / LAU art. 18)
+      nota: "Sense clàusula d'actualització al contracte, la renda no s'actualitza (art. 18.1 LAU); amb clàusula, la pujada no pot superar l'IRAV.",
+    },
+    limitacioExtraordinaria: {
+      // RDL 29/2026 (DF 6a): límit extraordinari de l'actualització anual de
+      // renda en contractes d'habitatge — anualitats entre 8-10-2026 i 31-12-2027.
+      vigentAvui: capVigent,
+      pct: NORM_FACTS.updateCapPct,
+      desde: NORM_FACTS.updateCapFrom,
+      fins: NORM_FACTS.updateCapTo,
+      condicions: {
+        sobreMaximReferencia:
+          "Si la renta és superior al màxim del sistema d'índexs de preus de referència: no procedeix cap increment de la renta.",
+        sensNouPacte:
+          "En la resta de casos: l'increment és el que resulti del nou pacte entre les parts; sens nou pacte, màxim +2 %.",
+        ambit: "Tots els contractes d'arrendament d'habitatge (LAU), siguin o no zona tensada.",
+      },
+      font: NORM_FACTS.updateCapSource,
+      boe: NORM_FACTS.updateCapUrl,
     },
     granTenedorSerpavi: {
       consultaOficial: SERPAVI_URL,

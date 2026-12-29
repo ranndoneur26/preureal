@@ -23,11 +23,12 @@ import {
   parseOverpassElements,
   priceVerdict,
   NORM_FACTS,
+  IRAV_MONTHLY,
   CHECKLIST,
   ORIENTATION_DISCLAIMER,
   SERPAVI_URL,
 } from "../src/lib/analitza";
-import { buildReportHtml, verdictNote, type AnalitzaReportData } from "../src/lib/analitza-html";
+import { buildReportHtml, verdictNote, NORM_CHECK_LABELS, type AnalitzaReportData } from "../src/lib/analitza-html";
 import {
   buildEstimation,
   sanitizeEstimaSurface,
@@ -163,11 +164,56 @@ describe("analitza — normativa per estats (mai legalitat absoluta)", () => {
     expect(r.checks.find((c) => c.id === "GRAN_TENEDOR_SERPAVI")?.state).toBe("NA");
   });
 
+  test("límit extraordinari RDL 29/2026: INFO per a habitatge, NA fora de vivenda, i totes les etiquetes cobertes", () => {
+    const hab = buildNormative({ ...baseInput, previousRent: 900 }, false);
+    expect(hab.checks.find((c) => c.id === "LIMIT_EXTRAORDINARI")).toEqual({
+      id: "LIMIT_EXTRAORDINARI",
+      state: "INFO",
+      detail: "RDL29_2026_2PC",
+    });
+    const temporada = buildNormative({ ...baseInput, contractType: "TEMPORADA", previousRent: 900 }, false);
+    const limTemp = temporada.checks.find((c) => c.id === "LIMIT_EXTRAORDINARI");
+    expect(limTemp?.state).toBe("NA");
+    expect(limTemp?.detail).toBe("RDL29_2026_FORA_VIVENDA");
+
+    // invariant: cada combinació id|detail que pot emetre buildNormative té
+    // etiqueta ca i es — l'informe mai mostra la clau crua
+    for (const contractType of ["HABITATGE", "TEMPORADA", "HABITACIO"] as const) {
+      for (const tense of [true, false]) {
+        for (const previousRent of [null, 500, 900]) {
+          const r = buildNormative({ ...baseInput, contractType, previousRent }, tense);
+          for (const c of r.checks) {
+            const label = NORM_CHECK_LABELS[`${c.id}|${c.detail}`];
+            expect(label?.ca?.length ?? 0).toBeGreaterThan(0);
+            expect(label?.es?.length ?? 0).toBeGreaterThan(0);
+          }
+        }
+      }
+    }
+  });
+
   test("fets normatius amb font (resolucions vigents DOGC 19-10-2026 i SERPAVI)", () => {
     expect(NORM_FACTS.tenseResolutions.join(" ")).toContain("TER/3739/2026");
     expect(NORM_FACTS.tenseResolutions.join(" ")).toContain("TER/3740/2026");
     expect(NORM_FACTS.serpaviSource).toContain("mivau.gob.es");
-    expect(NORM_FACTS.iravLatestPct).toBe(2.54);
+    // IRAV: últim valor = novembre 2026 (2,32 %, publicat el 15-12-2026) i
+    // coherència entre la taula mensual i el fet vigent (font única).
+    expect(NORM_FACTS.iravLatestPct).toBe(2.32);
+    expect(NORM_FACTS.iravLatestPeriod).toContain("novembre 2026");
+    expect(NORM_FACTS.iravLatestPeriod).toContain("15-12-2026");
+    const iravLast = IRAV_MONTHLY[IRAV_MONTHLY.length - 1];
+    expect(iravLast.period).toBe("novembre 2026");
+    expect(iravLast.pct).toBe(2.32);
+    expect(iravLast.publishedAt).toBe("2026-12-15");
+    expect(IRAV_MONTHLY.some((r) => r.period === "setembre 2026" && r.pct === 2.54)).toBe(true);
+    expect(NORM_FACTS.iravLatestPct).toBe(iravLast.pct);
+    // Límit extraordinari RDL 29/2026 (DF 6a): finestra i condicions.
+    expect(NORM_FACTS.updateCapPct).toBe(2);
+    expect(NORM_FACTS.updateCapFrom).toBe("2026-10-08");
+    expect(NORM_FACTS.updateCapTo).toBe("2027-12-31");
+    expect(NORM_FACTS.updateCapSource).toContain("29/2026");
+    expect(NORM_FACTS.updateCapSource).toContain("disposición final sexta");
+    expect(NORM_FACTS.updateCapUrl).toContain("boe.es");
     expect(CHECKLIST.length).toBeGreaterThanOrEqual(9);
     expect(CHECKLIST.every((c) => c.source && c.source.length > 0)).toBe(true);
   });
@@ -284,12 +330,13 @@ const reportFixture: AnalitzaReportData = {
       { id: "LIMIT_RENTA_ART172", state: "OK", detail: "NO_SUPERIOR_ANTERIOR" },
       { id: "GRAN_TENEDOR_SERPAVI", state: "PENDING", detail: "CONSULTA_SERPAVI" },
       { id: "ACTUALITZACIO_IRAV", state: "INFO", detail: "IRAV_VIGENT" },
+      { id: "LIMIT_EXTRAORDINARI", state: "INFO", detail: "RDL29_2026_2PC" },
     ],
     consultedAt: "2026-11-15",
     tenseList: "A",
     resolutions: ["Resolució TER/3739/2026 (pròrroga, 118 municipis)", "Resolució TER/3740/2026 (nous, 53 municipis)"],
     serpaviUrl: "https://www.mivau.gob.es/vivienda/calculadora-precio-alquiler",
-    irav: { pct: 2.54, period: "setembre 2026", source: "https://www.ine.es/" },
+    irav: { pct: 2.32, period: "novembre 2026", source: "https://www.ine.es/" },
     sources: [{ t: "LAU art. 17.2", u: "https://www.boe.es/buscar/act.php?id=BOE-A-1994-30303" }],
   },
   serveisPoint: { lat: 41.7269, lng: 1.8246, scope: "VIVENDA" },
@@ -384,6 +431,21 @@ describe("F1 — separació UX i transparència", () => {
     senseTensio.normative.tense = false;
     const html = buildReportHtml(senseTensio, null, "ca");
     expect(html).not.toContain("Zona tensada (Llei 12/2023, LAU art. 17.2)");
+  });
+
+  test("límit extraordinari RDL 29/2026 a l'informe: dates i condicions (ca i es), mai la clau crua", () => {
+    const ca = buildReportHtml(reportFixture, null, "ca");
+    expect(ca).toContain("RDL 29/2026");
+    expect(ca).toContain("8-10-2026");
+    expect(ca).toContain("31-12-2027");
+    expect(ca).toContain("màxim +2 %");
+    expect(ca).not.toContain("RDL29_2026_2PC");
+    const es = buildReportHtml(reportFixture, null, "es");
+    expect(es).toContain("8-10-2026");
+    expect(es).toContain("máximo +2 %");
+    expect(es).not.toContain("RDL29_2026_2PC");
+    // l'IRAV nou també hi és (etiqueta del check d'actualització)
+    expect(ca).toContain("+2,32 %, novembre 2026");
   });
 });
 

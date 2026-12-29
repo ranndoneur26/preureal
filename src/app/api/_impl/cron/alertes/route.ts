@@ -72,6 +72,9 @@ export async function GET(req: Request) {
           NORM_FACTS.iravLatestPeriod,
           ...NORM_FACTS.tenseResolutions,
           NORM_FACTS.amiantNote,
+          NORM_FACTS.updateCapFrom,
+          NORM_FACTS.updateCapTo,
+          NORM_FACTS.updateCapPct,
         ].join("|")
       )
       .digest("hex")
