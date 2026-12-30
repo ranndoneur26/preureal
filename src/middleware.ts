@@ -43,8 +43,10 @@ import {
  *      /mantenimiento pròpia ni fitxers estàtics amb extensió (favicon,
  *      imatges, robots.txt, sitemap.xml…).
  *    - Llegim les variables DINS de la funció (no a l'arribada del mòdul):
- *      a Vercel les env de dashboard estan disponibles en runtime al Edge i
- *      així el canvi de mode no requereix redeploy.
+ *      un valor per request és el patró correcte al Edge (un const de
+ *      mòdul quedaria congelat per isolate). NOTA Vercel: canviar el valor
+ *      d'una env al dashboard NO s'aplica als deployments ja creats — cal
+ *      Redeploy (Deployments → ··· → Redeploy) perquè arribi al middleware.
  */
 
 const CANON_HOST = "www.preureal.com";
