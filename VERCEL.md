@@ -94,8 +94,20 @@ El build no necessita cap configuració addicional:
 | `RESEND_API_KEY` / `MAIL_FROM` | correus reals (sense: sandbox a EmailLog)  | Opcional    |
 | `CRON_SECRET`            | protegeix els cron de Vercel: `/api/cron/emails` (manteniment diari de correu) i `/api/cron/ine` (refresc trimestral INE) | Recomanada |
 | `EMAILLOG_RETENTION_DAYS` | dies de retenció del log de correus (90 per defecte) | Opcional |
+| `MAINTENANCE_MODE`      | `true` activa el bloqueig de pàgines (307 → /mantenimiento); buit o `false` = web normal | Opcional |
+| `MAINTENANCE_KEY`       | clau d'accés de dev (si no existeix: `preureal-dev-2026`); entra amb `https://www.preureal.com/?acceso=LA_TEVA_CLAU` | Opcional |
 | `STRIPE_*`              | activació de pagaments reals                      | Opcional    |
 | `FRAME_ANCESTORS`       | per defecte `'self'` en producció (anti-clickjacking); només canviar si s'incrusta el mapa com a widget en un altre domini | Opcional |
+
+### Mode manteniment (v81) — tallar l'accés públic temporalment
+
+Útil quan puges dades, correges res o simplement vulguis deixar la web «tancada» una estona sense caure-la:
+
+1. **Activar:** Vercel → Settings → Environment Variables → `MAINTENANCE_MODE=true` (+ `MAINTENANCE_KEY` amb una clau teva) i **després cal pulsar Redeploy** — les variables d'entorn no s'apliquen a deployments ja creats. Resultat: tots els visitants veuen la pàgina minimalista "Estem actualitzant · Estamos actualizando" (307 → /mantenimiento).
+2. **Entrar-hi tu:** obre `https://www.preureal.com/?acceso=LA_TEVA_CLAU`. El middleware posa la cookie `dev_access` (httpOnly, Secure, 7 dies) i redirigeix a la mateixa pàgina sense el paràmetre a l'URL. Amb aquesta cookie navegues tot el lloc amb normalitat des de qualsevol dispositiu/navegador on l'hagis obert.
+3. **Mai es bloqueja:** `/api` (webhooks de Stripe/Resend i cron de Vercel), `/_next` (CSS/JS), fitxers amb extensió (favicon, icon.svg, imatges, robots.txt, sitemap.xml) i la pròpia /mantenimiento.
+4. **Restablir:** `MAINTENANCE_MODE=false` (o esborra la variable) + Redeploy. La pàgina de manteniment es recarrega sola cada 60 s cap a `/`, així que el lloc real torna sense que ningú hagi de fer res.
+5. **Xarxa de seguretat:** si perds la clau, amb esborrar `MAINTENANCE_KEY` al dashboard + Redeploy la clau per defecte `preureal-dev-2026` torna a funcionar; i si mai no has definit `MAINTENANCE_MODE`, la portella no existeix — la web és normal.
 
 ## 5. Actualitzar dades de lloguer
 

@@ -2,6 +2,42 @@
 
 Data: 2026-11-03 · Base: v0.5.0 (v9) + alineació d'arquitectura + Fase 1 completa
 
+## v83 · 404 de marca + manifest PWA + documentació del mode manteniment — 2026-12-30
+
+Tres millores d'operació autocontingudes (sense tocar res legal ni de producte),
+identificades en auditat l'estat després de v82:
+
+- **404 de marca** (`src/app/not-found.tsx`, NOU): fins ara qualsevol URL
+  inexistent mostrava el 404 genèric de Next (sense marca, en anglès, sense
+  sortida). Ara hi ha pàgina pròpia bilingüe ca/es amb la paleta de marca
+  (cream/pine/ember), monograma PR, enllaços a /mapa · /guia · /faq i CTA
+  «Tornar a l'inici · Ir al inicio». Server component sense scripts: la CSP
+  v80 s'hi aplica igual. Comportament verificat: HTTP 404 real (no indexable),
+  sense restes del text «This page could not be found».
+- **Manifest PWA** (`src/app/manifest.ts`, NOU): ruta de metadades que Next
+  serveix a /manifest.webmanifest i injecta com `<link rel="manifest">` al
+  `<head>` de totes les pàgines. name/short_name «Preureal», display
+  standalone, start_url /, theme_color pine `#0f2e21`, background cream
+  `#faf9f7`, 2 icones (/icon.svg «any» + /favicon.ico 32x32). A partir d'ara
+  si es guarda el lloc a la pantalla d'inici mòbil té nom, icona i colors.
+- **Documentació del mode manteniment (v81) on Marc opera**: VERCEL.md §4
+  (files noves a la taula d'envs + subsecció «Mode manteniment» amb els 5
+  passos: activar+Redeploy, entrar amb ?acceso=, què mai es bloqueja,
+  restablir, xarxa de seguretat) i DEPLOY.md §6 bis (la mateixa mecànica per
+  a VPS/Docker, amb la nota de què canvia a Vercel).
+- **QA**: `scripts/verify_notfound_manifest.sh` (NOU, 7 casos): 404 de marca
+  amb texts ca/es, 404 anidat amb CSP, zero restes del 404 genèric, manifest
+  200 `application/manifest+json` amb theme/background/icons, `<link
+  rel="manifest">` a la home, enllaços /mapa /guia /faq 200, health 200.
+  Interacció amb la portella v81 verificada a part: amb MAINTENANCE_MODE=true
+  una URL inexistenta fa 307 → /mantenimiento (la portella precedeix el 404)
+  i el manifest passa (fitxer amb extensió). **Nota de diagnòstic**: el primer
+  intent d'aquesta prova va donar 404 fals — el servidor de manteniment no
+  havia arrencat (EADDRINUSE: el port 3000 estava ocupat pel servidor anterior
+  sense mode); amb el port lliure la prova és verda.
+- Gates: tsc 0 · eslint 0 · 38/38 unit.test.ts · check_repo ✓ · next build ✓
+  (`/_not-found` ƒ, `/manifest.webmanifest` ○, `/mantenimiento` ƒ intacta).
+
 ## v82 · fase 0 «Eines del llogater» (correccions verificades, sense canvis de contingut) — 2026-12-30
 
 Verificació de la fase 0 de l'encàrrec «Eines del llogater» (auditat sobre

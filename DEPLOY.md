@@ -190,6 +190,22 @@ git checkout v1.0.0 && docker compose build && docker compose up -d
 
 ---
 
+## 6 bis. Modo mantenimiento (v81) — cortar el acceso público temporalmente
+
+Funciona igual en Vercel y en VPS/Docker (es una variable de entorno que lee el middleware):
+
+1. **Activar:** define `MAINTENANCE_MODE=true` (y opcionalmente `MAINTENANCE_KEY` con una clave tuya; si no existe, la clave por defecto es `preureal-dev-2026`) en el entorno de despliegue.
+   - **En Vercel:** Settings → Environment Variables → cambiar el valor → **hay que pulsar Redeploy** (las variables de entorno no se aplican a deployments ya creados).
+   - **En VPS/Docker:** añade la variable al `docker-compose.yml` (o `.env`) y `docker compose up -d app`.
+2. **Efecto:** todos los visitantes ven la página minimalista "Estem actualitzant · Estamos actualizando" (307 → `/mantenimiento`, con `Cache-Control: no-store` para que ningún proxy/cache la guarde).
+3. **Entrar tú:** abre `https://www.preureal.com/?acceso=TU_CLAVE`. El middleware te deja la cookie `dev_access` (httpOnly, Secure, 7 días) y te redirige a la misma página sin el parámetro en la URL. Con esa cookie navegas todo el sitio con normalidad.
+4. **Nunca se bloquea:** `/api` (webhooks de Stripe/Resend y cron), `/_next` (CSS/JS), archivos con extensión (favicon, icon.svg, imágenes, robots.txt, sitemap.xml) y la propia `/mantenimiento`.
+5. **Restablecer:** `MAINTENANCE_MODE=false` (o borra la variable) + redeploy. La página de mantenimiento se recarga sola cada 60 s hacia `/`, así que el sitio real vuelve sin que nadie tenga que hacer nada.
+
+Documentación ampliada (Vercel paso a paso): VERCEL.md §4.
+
+---
+
 ## 7. Seguridad mínima operacional
 
 - [ ] `AUTH_SECRET` único y aleatorio (regenerar si se filtró alguna vez)
