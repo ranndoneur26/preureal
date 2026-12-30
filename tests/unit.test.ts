@@ -7,6 +7,13 @@ import { normalizeEmail } from "../src/lib/email";
 import { escapeHtml, htmlToText, sanitizeName, clientIp, hashIp } from "../src/lib/security";
 import { PLANS } from "../src/lib/plans";
 import { buildCsp, newNonce } from "../src/lib/csp";
+import {
+  CLAU_DEFECTE,
+  COOKIE_ACCES,
+  PARAM_ACCES,
+  RUTA_MANTENIMENT,
+  decideixAcces,
+} from "../src/lib/manteniment";
 
 describe("normalizeEmail (anti-abús Gmail)", () => {
   test("elimina punts i +alias de Gmail", () => {
@@ -299,5 +306,107 @@ describe("csp v80 — F-C1 (nonce en comptes d''unsafe-inline' a script-src)", (
     expect(a).toMatch(/^[A-Za-z0-9+/]{22}==$/);
     expect(a).not.toBe(newNonce());
     expect(a).not.toBe(newNonce());
+  });
+});
+
+// v81 — Mode manteniment: contracte del gate del middleware (font única
+// src/lib/manteniment.ts). El middleware només mapeja la decisió a
+// NextResponse (307 + Set-Cookie), la LÒGICA es fixa aquí.
+describe("manteniment v81 — decideixAcces (gate del middleware)", () => {
+  const base = {
+    actiu: true,
+    pathname: "/",
+    cookie: undefined as string | undefined,
+    param: undefined as string | undefined,
+    clau: "clau-test",
+  };
+
+  test("mode apagat (MAINTENANCE_MODE!=true): mai bloqueja res", () => {
+    expect(decideixAcces({ ...base, actiu: false })).toEqual({ tipus: "passa" });
+    expect(
+      decideixAcces({ ...base, actiu: false, pathname: "/panell/estrany" })
+    ).toEqual({ tipus: "passa" });
+  });
+
+  test("visitant sense cookie ni clau → bloqueja", () => {
+    expect(decideixAcces(base)).toEqual({ tipus: "bloqueja" });
+    expect(decideixAcces({ ...base, pathname: "/guia" })).toEqual({
+      tipus: "bloqueja",
+    });
+    expect(decideixAcces({ ...base, pathname: "/lloguer/barcelona-ciutat" })).toEqual(
+      { tipus: "bloqueja" }
+    );
+  });
+
+  test("cookie dev_access=true → navega amb normalitat", () => {
+    expect(decideixAcces({ ...base, cookie: "true" })).toEqual({ tipus: "passa" });
+    expect(
+      decideixAcces({ ...base, cookie: "true", pathname: "/com-funciona" })
+    ).toEqual({ tipus: "passa" });
+  });
+
+  test("cookie amb altre valor → bloqueja", () => {
+    expect(decideixAcces({ ...base, cookie: "false" })).toEqual({
+      tipus: "bloqueja",
+    });
+    expect(decideixAcces({ ...base, cookie: "" })).toEqual({ tipus: "bloqueja" });
+    expect(decideixAcces({ ...base, cookie: "1" })).toEqual({ tipus: "bloqueja" });
+  });
+
+  test("?acceso= correcte → autoritza amb redirecció neta a la mateixa ruta", () => {
+    expect(decideixAcces({ ...base, param: "clau-test" })).toEqual({
+      tipus: "autoritza",
+      to: "/",
+    });
+    expect(
+      decideixAcces({ ...base, param: "clau-test", pathname: "/guia" })
+    ).toEqual({ tipus: "autoritza", to: "/guia" });
+  });
+
+  test("?acceso= incorrecte → bloqueja (la clau falsa no s'arrossega)", () => {
+    expect(decideixAcces({ ...base, param: "clau-falsa" })).toEqual({
+      tipus: "bloqueja",
+    });
+    expect(decideixAcces({ ...base, param: "" })).toEqual({ tipus: "bloqueja" });
+  });
+
+  test("API mai es bloqueja: webhooks Stripe/Resend + cron de Vercel", () => {
+    for (const p of [
+      "/api/stripe/webhook",
+      "/api/health",
+      "/api/cron/emails",
+      "/api/auth/login",
+    ]) {
+      expect(decideixAcces({ ...base, pathname: p })).toEqual({ tipus: "passa" });
+    }
+  });
+
+  test("la pròpia pàgina de manteniment mai es bloqueja (sense bucle)", () => {
+    expect(decideixAcces({ ...base, pathname: RUTA_MANTENIMENT })).toEqual({
+      tipus: "passa",
+    });
+    expect(decideixAcces({ ...base, pathname: "/mantenimiento/" })).toEqual({
+      tipus: "passa",
+    });
+  });
+
+  test("/_next i fitxers amb extensió mai es bloquegen (estils + robots/sitemap)", () => {
+    for (const p of [
+      "/_next/static/chunk.abc.js",
+      "/_next/image?url=f.jpg",
+      "/usos/analitza-inquilino.jpg",
+      "/robots.txt",
+      "/sitemap.xml",
+      "/icon.svg",
+    ]) {
+      expect(decideixAcces({ ...base, pathname: p })).toEqual({ tipus: "passa" });
+    }
+  });
+
+  test("constants públiques estables (contracte middleware ↔ pàgina)", () => {
+    expect(COOKIE_ACCES).toBe("dev_access");
+    expect(PARAM_ACCES).toBe("acceso");
+    expect(RUTA_MANTENIMENT).toBe("/mantenimiento");
+    expect(CLAU_DEFECTE.length).toBeGreaterThan(8);
   });
 });

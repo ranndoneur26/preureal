@@ -1,8 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { buildCsp, newNonce } from "./lib/csp";
+import {
+  CLAU_DEFECTE,
+  COOKIE_ACCES,
+  COOKIE_MAX_AGE_S,
+  PARAM_ACCES,
+  RUTA_MANTENIMENT,
+  decideixAcces,
+} from "./lib/manteniment";
 
 /**
- * Middleware v80: dues feines.
+ * Middleware v81: tres feines.
  *
  * 1) Redireccions de domini canònic (301) — intactes des de v36.
  *    Domini canònic: https://www.preureal.com
@@ -24,6 +32,19 @@ import { buildCsp, newNonce } from "./lib/csp";
  *      HMR de Turbopack (que usa eval i websockets d'inline).
  *    - 'frame-ancestors': 'self' en producció (anti-clickjacking), '*' en dev
  *      per poder incrustar el preview al xat; configurable amb FRAME_ANCESTORS.
+ *
+ * 3) Mode manteniment (v81 — font de la decisió: src/lib/manteniment.ts):
+ *    - MAINTENANCE_MODE=true bloqueja les pàgines per als visitants → 307 a
+ *      /mantenimiento (pàgina minimalista a src/app/mantenimiento).
+ *    - Accés de dev: ?acceso=MAINTENANCE_KEY deixa una cookie httpOnly
+ *      dev_access=true (7 dies) i redirigeix net (sense el paràmetre); amb
+ *      la cookie tot el lloc es navega amb normalitat.
+ *    - Mai bloqueja /api (webhooks Stripe/Resend + cron), /_next, la pàgina
+ *      /mantenimiento pròpia ni fitxers estàtics amb extensió (favicon,
+ *      imatges, robots.txt, sitemap.xml…).
+ *    - Llegim les variables DINS de la funció (no a l'arribada del mòdul):
+ *      a Vercel les env de dashboard estan disponibles en runtime al Edge i
+ *      així el canvi de mode no requereix redeploy.
  */
 
 const CANON_HOST = "www.preureal.com";
@@ -43,9 +64,47 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(url, 301);
   }
 
-  // CSP amb nonce (veure src/lib/csp.ts). El NODE_ENV el llegim DINS de la
-  // funció (no a l'arribada del mòdul) perquè els tests el poden alterar.
+  // El NODE_ENV el llegim DINS de la funció (no a l'arribada del mòdul)
+  // perquè els tests el poden alterar.
   const prod = process.env.NODE_ENV === "production";
+
+  // ── 3) Mode manteniment ────────────────────────────────────────
+  const accio = decideixAcces({
+    actiu: process.env.MAINTENANCE_MODE === "true",
+    pathname: req.nextUrl.pathname,
+    cookie: req.cookies.get(COOKIE_ACCES)?.value,
+    param: req.nextUrl.searchParams.get(PARAM_ACCES) ?? undefined,
+    clau: process.env.MAINTENANCE_KEY ?? CLAU_DEFECTE,
+  });
+
+  if (accio.tipus === "autoritza") {
+    // Clau vàlida via ?acceso=: cookie + redirecció neta (sense el
+    // paràmetre, perquè no quedi a la barra d'adreces ni a l'historial).
+    const url = req.nextUrl.clone();
+    url.search = "";
+    const res = NextResponse.redirect(url, 307);
+    res.cookies.set(COOKIE_ACCES, "true", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: prod,
+      path: "/",
+      maxAge: COOKIE_MAX_AGE_S,
+    });
+    return res;
+  }
+
+  if (accio.tipus === "bloqueja") {
+    const url = req.nextUrl.clone();
+    url.pathname = RUTA_MANTENIMENT;
+    url.search = "";
+    const res = NextResponse.redirect(url, 307);
+    // Cap CDN ni navegador ha de memoritzar la redirecció: si es desactiva
+    // el mode, el lloc real ha de tornar immediatament.
+    res.headers.set("Cache-Control", "no-store");
+    return res;
+  }
+
+  // ── 2) CSP amb nonce (veure src/lib/csp.ts) ──────────────────────
   const frameAncestors =
     process.env.FRAME_ANCESTORS ?? (prod ? "'self'" : "*");
   const nonce = newNonce();
@@ -65,5 +124,9 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
+  // Igual que a v80: _next/static, _next/image i favicon.ico queden fora
+  // del middleware; la resta d'exclusions del manteniment (/api, fitxers
+  // estàtics…) les decideix decideixAcces dins de la funció, perquè la CSP
+  // i el redirect canònic de l'API continuïn aplicant-se com sempre.
   matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };
