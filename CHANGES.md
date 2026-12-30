@@ -2,6 +2,40 @@
 
 Data: 2026-11-03 · Base: v0.5.0 (v9) + alineació d'arquitectura + Fase 1 completa
 
+## v80 — CSP amb nonce per request (F-C1, P2) — 2026-12-30
+
+El darrer item P2 de l'auditoria de seguretat: la CSP de producció ja no admet
+`'unsafe-inline'` a script-src. Cada request porta un nonce criptogràfic propi
+(128 bits, Web Crypto + btoa — edge-safe) i els scripts inline són
+inseparables del CSP d'aquell request.
+
+- **`src/lib/csp.ts` (nou)**: font única de la CSP de producció
+  (`buildCsp`) + generador de nonce (`newNonce`), testeada a unit.test.ts
+  (6 tests nous: contracte de directives, unicitat del nonce, paritat v38.3).
+- **`src/middleware.ts`**: a més de les redireccions canòniques (intactes),
+  genera el nonce per request, el posa a `x-nonce` (el consumeixen el layout
+  i les pàgines amb scripts inline) i a la capçalera CSP del request (Next 16
+  hi llegeix el nonce i el propaga als scripts que ell emet: bootstrap,
+  chunks). Producció: CSP completa; dev/preview: només `frame-ancestors`
+  (HMR de Turbopack intacte, el preview segueix incrustable al xat).
+- **script-src**: `'self' 'nonce-…' 'strict-dynamic'` — un inline SENSE nonce
+  es bloqueja; `'strict-dynamic'` cobreix injeccions dinàmiques des de codi
+  de confiança (p. ex. la lib de Stripe) sense llistar orígens.
+- **style-src**: manté `'unsafe-inline'` deliberadament — els atributs
+  `style=` de React/Leaflet/Radix queden governats per style-src-attr, i un
+  nonce allà trencaria tots els estils en línia de la UI.
+- **`src/app/layout.tsx`**: ara async; themeInit anti-FOUC i el JSON-LD del
+  root porten el nonce. **`/lloguer/[slug]`**: el seu JSON-LD també, i perd la
+  ISR (revalidate 86400) — el nonce és incompatible amb qualsevol caché d'HTML
+  (documentat al propi fitxer): passa a SSR per request (una findUnique
+  indexada; cap `generateStaticParams`, mateix contingut i velocitat).
+- **`next.config.ts`**: deixa d'emetre CSP (evita CSP doble per intersecció);
+  conserva XCTO / Referrer-Policy / Permissions-Policy / HSTS / X-Frame-Options.
+- **Verificació real** (`next start` local, mode producció): 17/17 `<script>`
+  del HTML porten exactament el nonce del request i cap queda sense nonce; el
+  nonce canvia a cada request; una sola capçalera CSP per resposta; `/faq`,
+  `/com-funciona` i `/` en 200.
+
 ## v75.0 — Autodiagnòstic d'email a /api/health (?email_probe=CRON_SECRET) — 2026-11-27
 
 Incidència: els emails d'alta de la web no arriben però l'API sempre responde

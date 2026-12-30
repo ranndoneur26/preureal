@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import "./globals.css";
 import { getSiteUrl } from "@/lib/site-url";
 
@@ -71,17 +72,24 @@ const jsonLd = {
   inLanguage: ["ca", "es"],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // v80 — F-C1: la CSP de producció ja no admet 'unsafe-inline' a script-src.
+  // El middleware genera un nonce per request (capçalera x-nonce) i cada
+  // script inline (aquest themeInit i el JSON-LD d'aquí sota) l'ha de portar
+  // com a atribut; els scripts que emet el propi Next el reben automàticament
+  // des de la capçalera CSP del request (src/lib/csp.ts).
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   // Anti-FOUC del tema: aplica .dark abans del primer pintat seguint
   // localStorage "pr_theme" o prefers-color-scheme (v38.2).
   const themeInit = `(function(){try{var t=localStorage.getItem("pr_theme");var d=t==="dark"||(!t&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.classList.add("dark");}catch(e){}})();`;
   return (
     <html lang="ca" suppressHydrationWarning>
       <body className="antialiased">
-        <script dangerouslySetInnerHTML={{ __html: themeInit }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInit }} />
         <script
+          nonce={nonce}
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />

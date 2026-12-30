@@ -6,6 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { normalizeEmail } from "../src/lib/email";
 import { escapeHtml, htmlToText, sanitizeName, clientIp, hashIp } from "../src/lib/security";
 import { PLANS } from "../src/lib/plans";
+import { buildCsp, newNonce } from "../src/lib/csp";
 
 describe("normalizeEmail (anti-abús Gmail)", () => {
   test("elimina punts i +alias de Gmail", () => {
@@ -226,5 +227,77 @@ describe("v39 agregacions demogràfiques oficials", () => {
     expect(mixed!["0_14"]).toBe(330);
     expect(mixed!["15_64"]).toBeUndefined();
     expect(full!["85_mes"]).toBe(270); // 120+80+40+30
+  });
+});
+
+// v80 — F-C1: CSP amb nonce per request (src/lib/csp.ts, construïda al
+// middleware). La política viu al repos; aquests tests fixen el contracte:
+// script-src amb nonce + strict-dynamic i SENSE 'unsafe-inline', style-src
+// amb 'unsafe-inline' (atributs style de React/Leaflet) i paritat de la
+// resta de directives amb la CSP v38.3.
+describe("csp v80 — F-C1 (nonce en comptes d''unsafe-inline' a script-src)", () => {
+  const directive = (csp: string, name: string) =>
+    csp.split("; ").find((d) => d.startsWith(name + " ")) ?? "";
+
+  test("script-src porta el nonce, 'strict-dynamic' i mai 'unsafe-inline'", () => {
+    const csp = buildCsp({ nonce: "abc123", frameAncestors: "'self'" });
+    const script = directive(csp, "script-src");
+    expect(script).toContain("'nonce-abc123'");
+    expect(script).toContain("'strict-dynamic'");
+    expect(script).toContain("'self'");
+    expect(script).not.toContain("'unsafe-inline'");
+  });
+
+  test("el nonce de cada request és diferent (el nonce vell mai no reusa HTML)", () => {
+    const a = buildCsp({ nonce: newNonce(), frameAncestors: "'self'" });
+    const b = buildCsp({ nonce: newNonce(), frameAncestors: "'self'" });
+    const na = directive(a, "script-src").match(/'nonce-([^']+)'/)?.[1];
+    const nb = directive(b, "script-src").match(/'nonce-([^']+)'/)?.[1];
+    expect(na).toBeTruthy();
+    expect(nb).toBeTruthy();
+    expect(na).not.toBe(nb);
+  });
+
+  test("style-src manté 'unsafe-inline' (atributs style de React/Leaflet/Radix)", () => {
+    const csp = buildCsp({ nonce: "n", frameAncestors: "'self'" });
+    const style = directive(csp, "style-src");
+    expect(style).toContain("'unsafe-inline'");
+    expect(style).toContain("'self'");
+    expect(style).not.toContain("nonce-"); // el CSS no porta nonce
+  });
+
+  test("paritat v38.3: mapa, Stripe, connect i blindatge bàsic", () => {
+    const csp = buildCsp({ nonce: "n", frameAncestors: "'self'" });
+    expect(directive(csp, "default-src")).toBe("default-src 'self'");
+    expect(directive(csp, "img-src")).toBe("img-src 'self' data: blob: https:");
+    expect(directive(csp, "font-src")).toBe("font-src 'self'");
+    expect(directive(csp, "connect-src")).toBe("connect-src 'self'");
+    expect(directive(csp, "frame-src")).toBe(
+      "frame-src 'self' https://checkout.stripe.com https://js.stripe.com"
+    );
+    expect(directive(csp, "form-action")).toBe(
+      "form-action 'self' https://checkout.stripe.com"
+    );
+    expect(directive(csp, "object-src")).toBe("object-src 'none'");
+    expect(directive(csp, "base-uri")).toBe("base-uri 'self'");
+    expect(directive(csp, "frame-ancestors")).toBe("frame-ancestors 'self'");
+    expect(csp).toContain("upgrade-insecure-requests");
+  });
+
+  test("frame-ancestors configurable (FRAME_ANCESTORS, p. ex. widget)", () => {
+    const csp = buildCsp({
+      nonce: "n",
+      frameAncestors: "'self' https://exemple.cat",
+    });
+    expect(directive(csp, "frame-ancestors")).toBe(
+      "frame-ancestors 'self' https://exemple.cat"
+    );
+  });
+
+  test("newNonce: base64 vàlid de 128 bits (24 caràcters) i únic", () => {
+    const a = newNonce();
+    expect(a).toMatch(/^[A-Za-z0-9+/]{22}==$/);
+    expect(a).not.toBe(newNonce());
+    expect(a).not.toBe(newNonce());
   });
 });

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { getSiteUrlOrigin } from "@/lib/site-url";
@@ -8,12 +9,15 @@ import { getRentalShareDetail } from "@/lib/rental-share";
 /**
  * PÁGINA PÚBLICA DE MUNICIPIO (v37 — SEO técnico).
  * 947 municipios = 947 landing pages indexables con datos reales de fianzas
- * Incasòl. ISR: revalidación diaria (on-demand, sin prerender en build — la
- * BD no se toca hasta la primera petición). 100% server component, sin JS
- * de cliente: carga instantánea y perfecta para crawlers.
+ * Incasòl. 100% server component, sin JS de cliente: carga instantánea y
+ * perfecta para crawlers.
+ *
+ * v80 — F-C1: era ISR (revalidate 86400), pero la CSP amb nonce fa
+ * incompatible qualsevol caché d'HTML (les HTML en memòria portarien un
+ * nonce vell i el navegador bloquejaria tots els scripts). Des de v80 el
+ * lloc sencer és SSR per request: mateix contingut, mateixa velocitat
+ * (una findUnique indexada), nonce sempre fresc.
  */
-
-export const revalidate = 86400;
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -67,6 +71,10 @@ export default async function MunicipiPage({ params }: Props) {
   const { slug } = await params;
   const m = await getMuni(slug);
   if (!m) notFound();
+
+  // v80 — F-C1: nonce del request (mateixa font que el layout) per al
+  // JSON-LD inline; sense ell, la CSP de producció el bloquejaria.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   // v41 — indicador «% estimat de lloguer sobre el parc residencial» + cens + flux
   const rs = await getRentalShareDetail(m.code).catch(() => null);
@@ -130,7 +138,7 @@ export default async function MunicipiPage({ params }: Props) {
 
   return (
     <main className="min-h-screen bg-cream">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <div className="max-w-3xl mx-auto px-4 py-12">
         <nav className="text-xs text-stone mb-6" aria-label="Migues de pa">
           <a href="/" className="hover:underline">Inici</a>

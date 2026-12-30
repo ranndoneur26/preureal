@@ -66,6 +66,12 @@ moment a v51/v52**) · P2 = 16 accions. La base de seguretat, quota i privacitat
   nonce). Risc baix (no hi ha fonts externes de script), però un CSP amb nonce
   és més resistent. Proposta: avaluar nonces/hashes amb el suport de Next 16.
   Esforç M.
+  → **CORREGIT v80 (30-12-2026)**: nonce per request al middleware
+  (`src/lib/csp.ts`, font única) — `script-src 'self' 'nonce-…'
+  'strict-dynamic'`, sense `'unsafe-inline'`; els scripts inline propis
+  (themeInit, JSON-LD) porten el nonce via `x-nonce`; verificat amb `next
+  start` (17/17 scripts amb el nonce del request). Cost acceptat: /lloguer/[slug]
+  passa d'ISR a SSR per request (el nonce és incompatible amb caché d'HTML).
 - **F-C2 (P2)** La resposta HTML inclou `access-control-allow-origin: *`
   (innocu per HTML sense credencials, però és soroll inconsistent amb l'API,
   que no emet ACAO). Proposta: treure la capçalera dels assets estàtics.
