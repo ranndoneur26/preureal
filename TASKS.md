@@ -5,8 +5,8 @@ Ninguna tarea cambia el diseño visual sin tu autorización explícita.
 
 ## Auditoría estado web 28-12-2026 (v54→v75) — informe: `AUDITORIA_ESTAT_WEB_2026-12-28.md`
 Veredicto: P0=0 · P1=1 (proceso) · P2=8 · P3=6. Producción = v75 verificada en vivo (20+ sondas verdes). tsc 0 · eslint 0 · 413 tests (100 % pass en aislamiento).
-- [ ] **P1**: añadir los 9 ficheros de test fuera de CI a la lista per-file de `ci.yml` (`entorn features_v60 geo how_full_v59 plans_fase1 plans_fase2 stats_v60 uiux_v60 zones_buscador`) — hoy una regresión en plans FASE 2, zonas ZMRT o buscador invers no rompería CI.
-- [ ] **P2**: favicon (`app/icon.svg`) + `og:image` 1200×630 (C-1 del 17-11, sigue abierto).
+- [x] **P1**: añadir los 9 ficheros de test fuera de CI a la lista per-file de `ci.yml` (`entorn features_v60 geo how_full_v59 plans_fase1 plans_fase2 stats_v60 uiux_v60 zones_buscador`) — hoy una regresión en plans FASE 2, zonas ZMRT o buscador invers no rompería CI. **CERRADO v77/v77.1 (30-12)**: matriz ampliada a 27 ficheros, CI success verificado.
+- [x] **P2**: favicon (`app/icon.svg`) + `og:image` 1200×630 (C-1 del 17-11, sigue abierto). **CERRADO v78 (30-12)**: favicon.ico real 16/32/48 + icon.svg + opengraph-image.png 1200×630, convenciones App Router inyectan `<link rel=icon>` y og/twitter:image; verificado en vivo (200 + meta en HTML). Generador: `scripts/gen_brand_assets.py`.
 - [ ] **P2**: `preconnect` a `geoserveis.icgc.cat` (D-2, sigue abierto).
 - [ ] **P2**: paginar/recortar payloads `/api/zones` (303 KB) y `/api/geo/illes` (346 KB) para Barcelona.
 - [ ] **P2**: guarda de test que exija `rateLimit` (o comentario) en cada `_impl` pública (B-2).
