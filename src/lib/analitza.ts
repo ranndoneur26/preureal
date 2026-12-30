@@ -139,8 +139,11 @@ export type NormState = "OK" | "PENDING" | "ALERT" | "INFO" | "NA";
  * Llei 12/2023 DA 11ª). Només s'hi entren valors PUBLICATS i contrastats amb
  * la notícia de l'INE (es publica cap al dia 15 del mes següent): mai
  * s'interpola ni s'inventa cap mes. Font: NORM_FACTS.iravSource.
- * octubre 2026: la premsa apunta 2,57 % (DIARIO de Avisos, 11-2026) — NO
- * s'entra a la taula fins que es confirmi directament a l'INE.
+ * octubre 2026: la premsa apunta 2,57 % (DIARIO de Avisos, 11-2026; OCU
+ * 12-2026: «descendió del 2,57 % al 2,32 %») — NO s'entra a la taula fins
+ * que es confirmi directament a l'INE (verificació 30-12-2026: la nota
+ * informativa d'octubre no s'ha pogut recuperar; l'INE sí confirma el
+ * novembre 2026 = 2,32 %, publicat el 15-12-2026).
  */
 export const IRAV_MONTHLY: ReadonlyArray<{
   period: string;
@@ -229,8 +232,9 @@ export const NORM_FACTS = {
    *  referència → cap increment; (b) en la resta de casos, l'increment que
    *  resulti del nou pacte entre les parts i, sense nou pacte, màxim +2 %.
    *  Aplica a TOTS els contractes d'habitatge, siguin o no zona tensada
-   *  (text contrastat amb el resum de Notarios y Registradores i el text
-   *  publicat a Noticias Jurídicas; text BOE pendent de revisió directa). */
+   *  (verificació 30-12-2026: resum oficial del BOE + vigència des del
+   *  8-10-2026 i índex de la DF 6a a Noticias Jurídicas; cites secundàries
+   *  concordants a iberley i clikalia «DOS POR CIENTO (2 %)»). */
   updateCapSource:
     "Real Decreto-ley 29/2026, de 6 de octubre, disposición final sexta (BOE núm. 249 de 7-10-2026, BOE-A-2026-20823)",
   updateCapUrl: "https://www.boe.es/eli/es/rdl/2026/10/06/29",

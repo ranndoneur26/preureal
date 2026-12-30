@@ -2,6 +2,44 @@
 
 Data: 2026-11-03 · Base: v0.5.0 (v9) + alineació d'arquitectura + Fase 1 completa
 
+## v82 · fase 0 «Eines del llogater» (correccions verificades, sense canvis de contingut) — 2026-12-30
+
+Verificació de la fase 0 de l'encàrrec «Eines del llogater» (auditat sobre
+739015b). Les correccions 0.1–0.4 ja havien entrat amb **v79 (7cd391b)**;
+aquesta fase les contrasta una a una contra el codi vigent i verifica les
+normes citades amb fonts oficials. **Cap text jurídic no s'ha modificat.**
+
+- **0.1 PDF** (`src/lib/pdf-report.ts`, l. 792-793): correcte — no diu IPC;
+  marca el marc real llegint de `NORM_FACTS` (art. 18.1 LAU sens clàusula →
+  no s'actualitza; amb clàusula → límit IRAV amb l'últim valor; límit
+  extraordinari RDL 29/2026 DF 6a amb dates i condicions).
+- **0.2 IVA** (`GuiaView.tsx`, l. 81 ca / l. 177 es): correcte — diu que el
+  lloguer d'habitatge habitual està EXEMPT (art. 20.Uno.23.ª LIVA). *Nota
+  per a Marc:* el text vigent és MÉS COMPLET que el proposat a l'encàrrec
+  (afegeix l'excepció de renúncia d'empresa, 10 %/4 %); si prefereixes el
+  text exacte de l'encàrrec, es canvia en una línia.
+- **0.3 IRAV sense valors a mà**: correcte — GuiaView, guia-vivienda.ts i
+  analitza-html.ts consumeixen `NORM_FACTS.iravLatest*` derivats de
+  `IRAV_MONTHLY` (font única); només hi ha «2,32» a la taula canònica.
+- **0.4 data de revisió**: correcte — `DATA_REVISIO_TXT = "30-12-2026"`
+  (constant) als 3 llocs amb `t.updated`; l'únic `new Date()` que queda és
+  el de les ajudes (`a.lastReviewedAt`, data per entrada, correcte).
+- **Verificacions oficials**: BOE RDL 29/2026 (resum oficial + **vigència
+  des del 8-10-2026** + índex de la DF 6a) → límit 2 %, dates i condicions
+  confirmats; LAU art. 36.4 (interès legal després d'1 mes) i garanties
+  (vivienda ≤ 2 mensualitats, temporals ≤ 1 amb RDL 29/2026) confirmats;
+  INE IRAV novembre 2026 = 2,32 % publicat el 15-12-2026 confirmat.
+  **Pendent:** octubre 2026 (premsa 2,57 %) sense confirmació directa de
+  l'INE → NO s'entra a la taula.
+- **Descoberta — «Llei 13/2023» mal atribuïda**: la Llei 13/2023 és la de
+  modificació de la Llei General Tributària (24-5-2023), NO una llei
+  d'habitatge de la Generalitat. La base vigent dels honoraris
+  d'intermediació és l'**art. 20.2 LAU (redacció Llei 12/2023)** reforçat
+  pel RDL 29/2026 («no pueden repercutirse al arrendatario»). *Pendent de
+  decisió de Marc* — els textos de la guia no es toquen a fase 0.
+- **Comentaris de verificació actualitzats** (`src/lib/analitza.ts`): estat
+  de la DF 6a (BOE revisat) i de l'IRAV d'octubre amb fonts i data.
+
 ## v80 — CSP amb nonce per request (F-C1, P2) — 2026-12-30
 
 El darrer item P2 de l'auditoria de seguretat: la CSP de producció ja no admet
