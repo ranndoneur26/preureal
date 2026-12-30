@@ -1,0 +1,14 @@
+HTTP/2 307 
+cache-control: public, max-age=0, must-revalidate
+content-type: text/plain
+date: Wed, 30 Dec 2026 16:10:31 GMT
+location: /
+permissions-policy: geolocation=(self), camera=(), microphone=()
+referrer-policy: strict-origin-when-cross-origin
+server: Vercel
+set-cookie: dev_access=true; Path=/; Expires=Wed, 06 Jan 2027 16:10:31 GMT; Max-Age=604800; Secure; HttpOnly; SameSite=lax
+strict-transport-security: max-age=63072000; includeSubDomains; preload
+x-content-type-options: nosniff
+x-frame-options: SAMEORIGIN
+x-vercel-id: hkg1::c2srw-1798647031624-6d0434195cef
+
