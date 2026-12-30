@@ -9,7 +9,7 @@
 
 import type { ValuationResult } from "./territorial";
 import type { NormCheck, Poi, PriceVerdict } from "./analitza";
-import { ORIENTATION_DISCLAIMER, SERPAVI_URL } from "./analitza";
+import { NORM_FACTS, ORIENTATION_DISCLAIMER, SERPAVI_URL } from "./analitza";
 
 // ── Tipus de l'informe (forma exacta de POST /api/analitza) ──────────────────
 
@@ -124,8 +124,8 @@ export const NORM_CHECK_LABELS: Record<string, { ca: string; es: string }> = {
     es: "El límite del sistema estatal (SERPAVI) para grandes tenedores no aplica a esta combinación de municipio y tipo de contrato.",
   },
   "ACTUALITZACIO_IRAV|IRAV_VIGENT": {
-    ca: "Actualització anual de la renda durant el contracte: només si el contracte ho pacta (art. 18.1 LAU: sense clàusula, la renda no s'actualitza; cap índex per defecte). Amb clàusula, la pujada no pot superar la variació anual de l'IRAV de l'INE (últim valor +2,32 %, novembre 2026, publicat el 15-12-2026).",
-    es: "Actualización anual de la renta durante el contrato: solo si el contrato lo pacta (art. 18.1 LAU: sin cláusula, la renta no se actualiza; ningún índice por defecto). Con cláusula, la subida no puede superar la variación anual del IRAV del INE (último valor +2,32 %, noviembre 2026, publicado el 15-12-2026).",
+    ca: `Actualització anual de la renda durant el contracte: només si el contracte ho pacta (art. 18.1 LAU: sense clàusula, la renda no s'actualitza; cap índex per defecte). Amb clàusula, la pujada no pot superar la variació anual de l'IRAV de l'INE (últim valor +${NORM_FACTS.iravLatestPctTxt} %, ${NORM_FACTS.iravLatestPeriodeTxt.ca}${NORM_FACTS.iravLatestPublicacioTxt ? `, ${NORM_FACTS.iravLatestPublicacioTxt.ca}` : ""}).`,
+    es: `Actualización anual de la renta durante el contrato: solo si el contrato lo pacta (art. 18.1 LAU: sin cláusula, la renta no se actualiza; ningún índice por defecto). Con cláusula, la subida no puede superar la variación anual del IRAV del INE (último valor +${NORM_FACTS.iravLatestPctTxt} %, ${NORM_FACTS.iravLatestPeriodeTxt.es}${NORM_FACTS.iravLatestPublicacioTxt ? `, ${NORM_FACTS.iravLatestPublicacioTxt.es}` : ""}).`,
   },
   "LIMIT_EXTRAORDINARI|RDL29_2026_2PC": {
     ca: "Límit extraordinari de l'actualització (RDL 29/2026, disposició final 6a, en vigor el 8-10-2026): per a les anualitats de vigència entre el 8-10-2026 i el 31-12-2027, si la renda és superior al màxim del sistema d'índexs de preus de referència no procedeix cap increment; en la resta de casos, l'increment és el que resulti del nou pacte entre les parts i, sense nou pacte, màxim +2 %. Aplica a tots els contractes d'habitatge, siguin o no zona tensada.",

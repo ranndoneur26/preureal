@@ -155,6 +155,25 @@ export const IRAV_MONTHLY: ReadonlyArray<{
  *  NORM_FACTS i per a tota la UI — afegir el mes nou a la taula actualitza-ho tot. */
 const IRAV_LAST = IRAV_MONTHLY[IRAV_MONTHLY.length - 1];
 
+/** Mesos ca → es: per derivar l'etiqueta es del període de l'IRAV sense
+ *  duplicar la taula (auditoria v79: cap valor IRAV escrit a mà als textos). */
+const MES_ES: Readonly<Record<string, string>> = {
+  gener: "enero", febrer: "febrero", març: "marzo", abril: "abril", maig: "mayo",
+  juny: "junio", juliol: "julio", agost: "agosto", setembre: "septiembre",
+  octubre: "octubre", novembre: "noviembre", desembre: "diciembre",
+};
+
+/** «novembre 2026» → «noviembre 2026» (mes ca → es dins del període). */
+function iravPeriodeEs(periodCa: string): string {
+  const [mes, ...rest] = periodCa.split(" ");
+  return `${MES_ES[mes] ?? mes} ${rest.join(" ")}`.trim();
+}
+
+const IRAV_PCT_TXT = IRAV_LAST.pct.toFixed(2).replace(".", ",");
+const IRAV_PUB_DIA = IRAV_LAST.publishedAt
+  ? IRAV_LAST.publishedAt.split("-").reverse().join("-")
+  : null;
+
 /** Fets normatius vigents, amb font i data — revisar quan canviïn les normes. */
 export const NORM_FACTS = {
   /** Resolucions vigents de zones tensades: 1a tanda prorrogada (118) + 2a
@@ -186,6 +205,23 @@ export const NORM_FACTS = {
   iravLatestPeriod: IRAV_LAST.publishedAt
     ? `${IRAV_LAST.period} (publicat el ${IRAV_LAST.publishedAt.split("-").reverse().join("-")})`
     : IRAV_LAST.period,
+  /** Últim valor IRAV JA FORMATAT per als textos editorials (guia, informe
+   *  HTML, PDF) — derivat de la taula IRAV_MONTHLY, mai escrit a mà
+   *  (auditoria v79): «iravLatestPctTxt» (2,32), «iravLatestPeriodeTxt»
+   *  (novembre 2026 / noviembre 2026), «iravLatestPublicacioTxt» (publicat el
+   *  15-12-2026) i «iravLatestTxt» (etiqueta composta amb «de» per a la guia). */
+  iravLatestPctTxt: IRAV_PCT_TXT,
+  iravLatestPeriodeTxt: {
+    ca: IRAV_LAST.period,
+    es: iravPeriodeEs(IRAV_LAST.period),
+  },
+  iravLatestPublicacioTxt: IRAV_PUB_DIA
+    ? { ca: `publicat el ${IRAV_PUB_DIA}`, es: `publicado el ${IRAV_PUB_DIA}` }
+    : null,
+  iravLatestTxt: {
+    ca: `${IRAV_PCT_TXT} %, ${IRAV_LAST.period.replace(" ", " de ")}${IRAV_PUB_DIA ? `, publicat el ${IRAV_PUB_DIA}` : ""}`,
+    es: `${IRAV_PCT_TXT} %, ${iravPeriodeEs(IRAV_LAST.period).replace(" ", " de ")}${IRAV_PUB_DIA ? `, publicado el ${IRAV_PUB_DIA}` : ""}`,
+  },
   /** Límit extraordinari de l'actualització anual (RDL 29/2026, de 6 d'octubre,
    *  disposició final 6a — BOE núm. 249 de 7-10-2026, en vigor el 8-10-2026):
    *  contractes d'habitatge (LAU) amb anualitat de vigència entre 8-10-2026 i

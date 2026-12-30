@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFPage } from "pdf-lib";
+import { NORM_FACTS } from "./analitza";
 
 /**
  * Fase 6 (v34) — Constructor de l'INFORME PROFESSIONAL DE 8 PÀGINES.
@@ -19,6 +20,14 @@ const BAND = rgb(0.87, 0.85, 0.94);     // lila suau per a la banda P25-P75
 const W = 595; // A4
 const H = 842;
 export const REPORT_PAGES = 10; // v45: +1 pàgina «Anàlisi del mercat» (v42 sèries creuades)
+
+// v79 — marcs legals de l'actualització de renda, font única NORM_FACTS
+// (src/lib/analitza.ts): cap valor IRAV ni data del RDL 29/2026 escrits a mà.
+const IRAV_PCT_TXT = NORM_FACTS.iravLatestPctTxt;
+const IRAV_PERIODE_TXT = NORM_FACTS.iravLatestPeriodeTxt.ca; // «novembre 2026»
+const ddm = (iso: string) => `${Number(iso.split("-")[2])}-${Number(iso.split("-")[1])}-${iso.split("-")[0]}`;
+const CAP_FROM_TXT = ddm(NORM_FACTS.updateCapFrom); // «8-10-2026»
+const CAP_TO_TXT = ddm(NORM_FACTS.updateCapTo); // «31-12-2027»
 
 /**
  * v45 — Anàlisi del mercat (sèries creuades) per al capítol nou del PDF.
@@ -780,7 +789,8 @@ export async function buildReportPdf(rawInput: ReportInput): Promise<Uint8Array>
   }
   y -= 10;
   [
-    "Actualització de renda en contracte vigent: amb contracte d'habitatge d'ús principal, l'actualització anual no pot superar l'IPC (agregat estatal) durant el període legal vigent; les clàusules que remeten a altres índexs s'adapten a aquest límit.",
+    `Actualització de renda en contracte vigent: només si el contracte ho pacta (art. 18.1 LAU: sens clàusula, la renda no s'actualitza; cap índex per defecte). Amb clàusula, la pujada anual no pot superar la variació de l'IRAV de l'INE (últim valor +${IRAV_PCT_TXT} %, ${IRAV_PERIODE_TXT}).`,
+    `Límit extraordinari (RDL 29/2026, disposició final 6a): per a les anualitats de vigència entre el ${CAP_FROM_TXT} i el ${CAP_TO_TXT}, si la renda és superior al màxim de l'índex de referència no hi ha cap increment; en la resta de casos, sense nou pacte, màxim +${NORM_FACTS.updateCapPct} %.`,
     "Renovació: en la pròrroga anual, la renda només s'actualitza segons el pactat dins dels límits legals; en municipis tensats hi ha límits additius a l'alçada de la renda en renovació.",
     "Fiança: obligatòria i equivalent a una mensualitat; s'ha de dipositar a Incasòl (és la font d'aquest informe). La garantia addicional no pot superar dues mensualitats en habitatge.",
     "Despeses: les despeses i tributs derivats de l'immoble són del propietari; els serveis individuals es pacten a part.",

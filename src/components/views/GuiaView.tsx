@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { GUIA_VIVIENDA } from "./guia-vivienda";
 import { GUIA_DRETS, GUIA_DESNONAMENT } from "./guia-drets";
+import { NORM_FACTS } from "@/lib/analitza";
 
 /**
  * Fase 4 — Guia contextual (#/guia), contingut GRATUÏT per a tots els plans
@@ -38,6 +39,16 @@ interface Aid {
   lastReviewedAt: string;
 }
 
+/** Últim valor IRAV per als textos de la guia — font única NORM_FACTS
+ *  (src/lib/analitza.ts, taula IRAV_MONTHLY): afegir el mes nou a la taula
+ *  actualitza la guia; cap percentatge ni data escrits a mà (auditoria v79). */
+const IRAV_VALOR = NORM_FACTS.iravLatestTxt;
+
+/** Data fixa de l'última revisió editorial/legal de la guia: mostra QUAN es va
+ *  revisar el contingut (auditoria v79, 30-12-2026), mai el dia en què el
+ *  visitant l'obre — abans es feia servir «avui», que era enganyós. */
+const DATA_REVISIO_TXT = "30-12-2026";
+
 const S = {
   ca: {
     title: "Guia del lloguer: drets, fiança, despeses i ajudes",
@@ -55,7 +66,7 @@ const S = {
     s2: [
       "Fiança legal: 1 mes de renda (la cobreix la llei per a habitatges).",
       "Garanties addicionals (aval, dipòsit extra...): el propietari no pot exigir més de 2 mensualitats addicionals en total per a habitatge habitual (art. 36 LAU).",
-      "Devolució: la fiança s'ha de retornar en 1 mes des de l'entrega de les claus (2 mesos si hi ha garantia addicional), descomptant només els deutes degudament justificats.",
+      "Devolució: la LAU no fixa un termini per retornar la fiança (art. 36.4): si no es restitueix en el termini d'1 mes des de l'entrega de les claus, el saldo pendent ja genera l'interès legal. La garantia addicional es retorna al termini que hagi pactat el contracte (art. 36.5). Només es poden descomptar deutes degudament justificats.",
       "Els imports de fiança i garanties no es poden actualitzar durant el contracte.",
     ],
     s2calcTitle: "Calculadora de fiança i garanties",
@@ -67,7 +78,7 @@ const S = {
       "Amb la renda introduïda: la llei fixa la fiança en 1 mes; les garanties addicionals no poden passar de 2 mesos. Si et demanen més de 3 mensualitats en total, és il·legal per a un habitatge habitual.",
     s3t: "Despeses: qui paga què",
     s3: [
-      "IVA: el 10 % sobre la renda el paga el propietari (habitatge habitual). No el pots cobrar a part.",
+      "IVA: el lloguer d'habitatge habitual està EXEMPT d'IVA (art. 20.Uno.23.ª de la Llei 37/1992, LIVA): no es factura cap IVA sobre la renda i no t'ho poden cobrar a part. (Excepció: si l'arrendador és una empresa que ha renunciat a l'exempció, el contracte porta IVA — tipus reduït del 10 %, o 4 % en els supòsits de renda reduïda de la Llei 7/2024.)",
       "Comissió immobiliària: a Catalunya, la Llei 13/2023 de la Generalitat fa que els qui contracten el servei el paguin — per regla general, les despeses d'agència les paga el propietari, no l'inquilí.",
       "Subministraments (llum, aigua, gas): els paga l'inquilí si el contracte ho pacta; comprova qui és el titular i si hi ha deute pendent abans de signar.",
       "IBI i altres tributs sobre l'immoble: els paga el propietari, tret que el contracte ho pacti expressament (revisa-ho!).",
@@ -75,7 +86,7 @@ const S = {
     s4t: "Actualització de la renda",
     s4: [
       "La renda es pot actualitzar un cop l'any en la data que consti al contracte, segons l'índex que s'hi hagi pactat.",
-      "Si el contracte no diu res sobre actualització, la renda NO s'actualitza (art. 18.1 LAU): no hi ha cap índex per defecte. Si hi ha clàusula, la pujada anual no pot superar la variació de l'IRAV de l'INE (últim valor: 2,32 %, novembre de 2026).",
+      `Si el contracte no diu res sobre actualització, la renda NO s'actualitza (art. 18.1 LAU): no hi ha cap índex per defecte. Si hi ha clàusula, la pujada anual no pot superar la variació de l'IRAV de l'INE (últim valor: ${IRAV_VALOR.ca}).`,
       "Límit extraordinari (RDL 29/2026, disposició final 6a): per a les anualitats que caiguin entre el 8-10-2026 i el 31-12-2027, si la renda és superior al màxim de l'índex de referència no hi ha cap pujada; en la resta de casos val el que es pacti de nou i, sense nou pacte, màxim +2 %.",
       "Hi ha límits temporals i un índex de referència estatal que poden afectar l'actualització: consulta el text vigent de la LAU i el DOGC/BOE abans d'acceptar una clàusula d'actualització agressiva.",
       "A municipis amb àrea de mercat residencial tensat (resolucions del Departament de Territori) hi ha límits adicionals sobre la renda dels nous contractes.",
@@ -151,7 +162,7 @@ const S = {
     s2: [
       "Fianza legal: 1 mes de renta (la cubre la ley para viviendas).",
       "Garantías adicionales (aval, depósito extra...): el propietario no puede exigir más de 2 mensualidades adicionales en total para vivienda habitual (art. 36 LAU).",
-      "Devolución: la fianza debe devolverse en 1 mes desde la entrega de las llaves (2 meses si hay garantía adicional), descontando solo las deudas debidamente justificados.",
+      "Devolución: la LAU no fija un plazo para devolver la fianza (art. 36.4): si no se restituye en el plazo de 1 mes desde la entrega de las llaves, el saldo pendiente ya devenga el interés legal. La garantía adicional se devuelve en el plazo pactado en el contrato (art. 36.5). Solo se pueden descontar las deudas debidamente justificadas.",
       "Los importes de fianza y garantías no se pueden actualizar durante el contrato.",
     ],
     s2calcTitle: "Calculadora de fianza y garantías",
@@ -163,7 +174,7 @@ const S = {
       "Con la renta introducida: la ley fija la fianza en 1 mes; las garantías adicionales no pueden pasar de 2 meses. Si te piden más de 3 mensualidades en total, es ilegal para una vivienda habitual.",
     s3t: "Gastos: quién paga qué",
     s3: [
-      "IVA: el 10 % sobre la renta lo paga el propietario (vivienda habitual). No puedes cobrársele aparte.",
+      "IVA: el alquiler de vivienda habitual está EXENTO de IVA (art. 20.Uno.23.ª de la Ley 37/1992, LIVA): no se factura IVA sobre la renta y no te lo pueden cobrar aparte. (Excepción: si el arrendador es una empresa que ha renunciado a la exención, el contrato lleva IVA — tipo reducido del 10 %, o 4 % en los supuestos de renta reducida de la Ley 7/2024.)",
       "Comisión inmobiliaria: en Cataluña, la Ley 13/2023 de la Generalitat hace que quien contrate el servicio lo pague — por regla general, los gastos de agencia de la contratación los paga el propietario, no el inquilino.",
       "Suministros (luz, agua, gas): los paga el inquilino si el contrato lo pacta; comprueba quién es el titular y si hay deuda pendiente antes de firmar.",
       "IBI y otros tributos sobre el inmueble: los paga el propietario, salvo que el contrato lo pacte expresamente (¡revísalo!).",
@@ -171,7 +182,7 @@ const S = {
     s4t: "Actualización de la renta",
     s4: [
       "La renta se puede actualizar una vez al año en la fecha que conste en el contrato, según el índice que se haya pactado.",
-      "Si el contrato no dice nada sobre actualización, la renta NO se actualiza (art. 18.1 LAU): no hay ningún índice por defecto. Si hay cláusula, la subida anual no puede superar la variación del IRAV del INE (último valor: 2,32 %, noviembre de 2026).",
+      `Si el contrato no dice nada sobre actualización, la renta NO se actualiza (art. 18.1 LAU): no hay ningún índice por defecto. Si hay cláusula, la subida anual no puede superar la variación del IRAV del INE (último valor: ${IRAV_VALOR.es}).`,
       "Límite extraordinario (RDL 29/2026, disposición final 6ª): para las anualidades que caigan entre el 8-10-2026 y el 31-12-2027, si la renta es superior al máximo del índice de referencia no hay subida; en el resto de casos vale lo que se pacte de nuevo y, sin nuevo pacto, máximo +2 %.",
       "Hay límites temporales y un índice de referencia estatal que pueden afectar la actualización: consulta el texto vigente de la LAU y el DOGC/BOE antes de aceptar una cláusula de actualización agresiva.",
       "En municipios con área de mercado residencial tensionado (resoluciones del Departamento de Territorio) hay límites adicionales sobre la renta de los nuevos contratos.",
@@ -449,7 +460,7 @@ export default function GuiaView() {
           ))}
         </ul>
         <p className="mt-3 text-[11px] text-stone">
-          {t.updated}: {new Date().toLocaleDateString(ca ? "ca-ES" : "es-ES")} · Preureal no presta assessorament jurídic; aquesta guia és contingut informatiu sobre normativa pública.
+          {t.updated}: {DATA_REVISIO_TXT} · Preureal no presta assessorament jurídic; aquesta guia és contingut informatiu sobre normativa pública.
         </p>
       </Card>
 
@@ -543,7 +554,7 @@ export default function GuiaView() {
           <p className="text-[11px] text-stone flex gap-1.5">
             <Info className="w-3 h-3 mt-0.5 shrink-0" />
             <span>
-              {dz.note} {t.updated}: {new Date().toLocaleDateString(ca ? "ca-ES" : "es-ES")}
+              {dz.note} {t.updated}: {DATA_REVISIO_TXT}
             </span>
           </p>
           <ul className="mt-2 space-y-1.5">
@@ -608,7 +619,7 @@ export default function GuiaView() {
         <p className="mt-3 text-[11px] text-stone flex gap-1.5">
           <Info className="w-3 h-3 mt-0.5 shrink-0" />
           <span>
-            {v.note} {t.updated}: {new Date().toLocaleDateString(ca ? "ca-ES" : "es-ES")}
+            {v.note} {t.updated}: {DATA_REVISIO_TXT}
           </span>
         </p>
       </Card>
