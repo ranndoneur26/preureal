@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/app-context";
 import { Skeleton } from "@/components/ui/skeletons";
+import LineChart, { type LineSeries } from "@/components/charts/LineChart";
+import { CHART_PINE } from "@/lib/chart-palette";
 
 /**
  * v41 — Bloc «PARC D'HABITATGES I MERCAT DEL LLOGUER» de la fitxa municipal
@@ -70,6 +72,21 @@ export default function RentalSharePanel({ muniCode }: { muniCode: string }) {
   const c = d?.current ?? null;
   const flujo = d?.flujoSerie ?? [];
 
+  // v86 — gràfic d'evolució del flux de contractes (Opció A, vistiplau 31-12-2026).
+  // Dades reals de l'API existent (flujoSerie); mai es interpolen ni s'inventen anys.
+  // Amb una sola observació el LineChart mostra punt únic, sense línia.
+  const darrerFlux = flujo.length > 0 ? flujo.reduce((a, b) => (b.year > a.year ? b : a)) : null;
+  const primerFlux = flujo.length > 0 ? flujo.reduce((a, b) => (b.year < a.year ? b : a)) : null;
+  const serieFlux: LineSeries | null =
+    flujo.length > 0
+      ? {
+          id: "flujo",
+          label: ca ? "Contractes amb fiança (Incasòl)" : "Contratos con fianza (Incasòl)",
+          color: CHART_PINE,
+          points: flujo.map((f) => ({ x: f.year, y: f.contractes })),
+        }
+      : null;
+
   return (
     <div className="rounded-xl border border-line p-4">
       <div className="text-xs font-semibold text-stone uppercase tracking-wide mb-3">
@@ -134,17 +151,28 @@ export default function RentalSharePanel({ muniCode }: { muniCode: string }) {
             </div>
           )}
 
-          {/* flux anual (últims anys) */}
-          {flujo.length > 0 && (
+          {/* flux anual — gràfic d'evolució (v86); la xifra del darrer any segueix destacada */}
+          {serieFlux && darrerFlux && (
             <div className="text-xs text-moss">
-              {ca ? "Contractes amb fiança dipositada (flux)" : "Contratos con fianza depositada (flujo)"}:{" "}
-              <b className="text-pine">
-                {[...flujo]
-                  .slice(-4)
-                  .reverse()
-                  .map((f) => `${f.year}: ${fmt0(f.contractes)}`)
-                  .join(" · ")}
-              </b>
+              <div>
+                {ca ? "Contractes amb fiança dipositada (flux)" : "Contratos con fianza depositada (flujo)"}: {" "}
+                <b className="text-pine">
+                  {darrerFlux.year}: {fmt0(darrerFlux.contractes)}
+                </b>
+                {primerFlux && flujo.length > 1 && (
+                  <span className="text-stone">
+                    {" "}· {primerFlux.year}–{darrerFlux.year}
+                  </span>
+                )}
+              </div>
+              <div className="mt-1">
+                <LineChart
+                  series={[serieFlux]}
+                  height={170}
+                  locale={ca ? "ca" : "es"}
+                  unitLabel={ca ? "contractes" : "contratos"}
+                />
+              </div>
               <div className="mt-1 text-[10px] text-stone leading-relaxed">
                 {ca
                   ? "Flux anual d'altes al Registre de fiances (Incasòl): activitat del mercat, no vivendes llogades ni estoc."

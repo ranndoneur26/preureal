@@ -152,7 +152,7 @@ const S = {
     novaB_t: "2) Anàlisi del mercat residencial — sèries oficials creuades",
     novaB: [
       "Què és: una eina que creua, per a cada municipi, les tres sèries oficials del mercat: el preu mitjà de les fiances d'Incasòl, el flux anual de contractes amb fiança depositada i la població del Padró continu (IDESCAT), més el contrast del Cens 2021 (% de vivendes principals en lloguer).",
-      "Què obtens: quatre gràfics (preu registrat, contractes per any, població i volum de mercat aproximat), variacions a 5 i 10 anys, contractes per cada 1.000 habitants i una lectura escrita de les sèries, sempre descriptiva i sense relacions causals.",
+      "Què obtens: quatre gràfics (preu registrat, contractes per any, població i volum de mercat aproximat), variacions a 5 i 10 anys, contractes per cada 1.000 habitants i una lectura escrita de les sèries, sempre descriptiva i sense relacions causals. A més, el panell «Parc d'habitatges i mercat del lloguer» de la fitxa de cada municipi al mapa mostra aquesta evolució de contractes en un gràfic, sense registre.",
       "Comparativa: pots afegir fins a 4 municipis i comparar en una sola taula el preu vigent, el dinamisme de contractes, el volum aproximat i el pes censal del lloguer.",
       "Per a què serveix: per distingir un mercat en expansió (més contractes i població creixent) d'un mercat on el preu puja per escassetat d'oferta — abans de fixar la renda d'un nou contracte o de recomanar una zona a un client.",
       "Cada xifra cita la font oficial i el període; on no hi ha dada, l'eina ho diu explícitament i no inventa cap valor.",
@@ -264,7 +264,7 @@ const S = {
     novaB_t: "2) Análisis del mercado residencial — series oficiales cruzadas",
     novaB: [
       "Qué es: una herramienta que cruza, para cada municipio, las tres series oficiales del mercado: el precio medio de las fianzas de Incasòl, el flujo anual de contratos con fianza depositada y la población del Padrón continuo (IDESCAT), más el contraste del Censo 2021 (% de viviendas principales en alquiler).",
-      "Qué obtienes: cuatro gráficos (precio registrado, contratos por año, población y volumen de mercado aproximado), variaciones a 5 y 10 años, contratos por cada 1.000 habitantes y una lectura escrita de las series, siempre descriptiva y sin relaciones causales.",
+      "Qué obtienes: cuatro gráficos (precio registrado, contratos por año, población y volumen de mercado aproximado), variaciones a 5 y 10 años, contratos por cada 1.000 habitantes y una lectura escrita de las series, siempre descriptiva y sin relaciones causales. Además, el panel «Parque de viviendas y mercado del alquiler» de la ficha de cada municipio en el mapa muestra esta evolución de contratos en un gráfico, sin registro.",
       "Comparativa: puedes añadir hasta 4 municipios y comparar en una sola tabla el precio vigente, el dinamismo de contratos, el volumen aproximado y el peso censal del alquiler.",
       "Para qué sirve: para distinguir un mercado en expansión (más contratos y población creciente) de un mercado donde el precio sube por escasez de oferta — antes de fijar la renta de un nuevo contrato o de recomendar una zona a un cliente.",
       "Cada cifra cita la fuente oficial y el período; donde no hay dato, la herramienta lo dice explícitamente y no inventa ningún valor.",

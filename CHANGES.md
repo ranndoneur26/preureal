@@ -2,6 +2,42 @@
 
 Data: 2026-11-03 · Base: v0.5.0 (v9) + alineació d'arquitectura + Fase 1 completa
 
+## v86 · fase 4 «Eines del llogater» executada (Opció A, vistiplau de Marc) — 2026-12-31
+
+Gràfic d'evolució del flux de contractes amb fiança a la fitxa del mapa
+(vistiplau de Marc sobre l'informe v85.2):
+
+- `RentalSharePanel.tsx`: el bloc «Contractes amb fiança dipositada (flux)»
+  ara pinta la sèrie `flujoSerie` amb el `LineChart` existent (height 170,
+  unitLabel «contractes/contratos», color CHART_PINE de la paleta
+  compartida) en comptes d'una llista de xifres. La xifra del darrer any
+  segueix destacada al títol amb el rang «2007–2025» quan hi ha sèrie.
+  Dades reals de l'API existent `/api/rental-share?muni=` — cap canvi d'API,
+  esquema ni dependències; amb una sola observació, punt únic sense línia.
+  Nota metodològica intacta (activitat del mercat, no estoc). Ca/es amb el
+  patró locale del panell.
+- `GuiaView.tsx`: mitja línia a la targeta «Anàlisi del mercat residencial»
+  (ca/es) indicant que la fitxa del mapa mostra aquesta evolució sense
+  registre.
+- Menú superior intacte; plans/preus/quotes/auth/esquema intactes; zero
+  dependències noves; cap ruta API nova; cap test nou a CI (component
+  presentacional sobre dades existents).
+
+QA navegador real (`scripts/qa_fase4_browser.sh` + `qa_fase4_final.sh`,
+Next local amb BD reconstruïda): sessió admin amb JWT de dev + subscripció
+PRO demo (syncUserPlan P1.4 sincronitza amb subscripcions vigents; l'admin
+sense subscripció cau a FREE i paywall 3/mes). Fitxa oberta via referència
+catastral de test (000100300DF19C → municipi resolt per ICGC). Resultats:
+(1) ca: gràfic amb 19 punts == flujoSerie de l'API, llegenda, nota,
+color #0f2e21, sense NaN, darrer any destacat; (2) es: títols/leyenda/unitats
+correctes; (3) sèrie d'1 any (mock de xarxa de flujoSerie): punt únic sense
+rang «any–any»; (4) mòbil iPhone 14: panell i gràfic correctes; sense errors
+de consola. Descoberta de QA documentada al script: la RC de 14 dígits és
+ambígua entre municipis (ICGC cerca per RC14) — per a tests fixar la RC
+completa amb municipi.
+
+Gates: tsc 0 · eslint 0 · check_repo ✓ · npm run build ✓.
+
 ## v85.2 · fix informe fase 4 + informe entregat — 2026-12-31
 
 `scripts/informe_series_fase4.ts`: corregits els camps inexistents del model
