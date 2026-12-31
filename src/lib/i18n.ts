@@ -46,6 +46,8 @@ export const STRINGS = {
         { t: "Registra't per veure el detall", d: "Et demana només el teu e-mail. Amb el pla Free tens 3 consultes detallades cada mes, gratis.", detall: "La quota s'aplica al servidor: és idèntica per a tothom i no es pot saltar des del navegador. Sense publicitat ni tercers." },
         { t: "Descarrega l'informe", d: "Cada consulta genera un informe amb la comparació, la normativa de la zona i les fonts. El pots descarregar en PDF.", detall: "Si el municipi té el preu regulat, l'informe mostra els límits legals que apliquen." },
         { t: "Valora el lloguer del teu habitatge", d: "Pestanya «Valora»: municipi i m². Si vols, habitacions i estat de conservació. Retorna un rang orientatiu, mai un preu únic.", detall: "«Estat de conservació»: com està l'habitatge (a reformar, bé, reformat, obra nova). Cada ajust queda escrit a l'informe." },
+        { t: "Calcula si et poden apujar la renta", d: "A «Eines del llogater»: renta, dates i clàusula. L'eina calcula el màxim legal i t'explica per què.", detall: "Si el cas és dubtós, el resultat arriba marcat «a revisar». Pots copiar un enllaç amb les xifres, sense noms ni adreces." },
+        { t: "Quant has pagat de més", d: "A la mateixa pàgina: renta pagada, renta màxima i mesos. L'eina suma la diferència per mesos complets.", detall: "Amb aquestes xifres pots generar un esborrany de carta, revisar-lo i copiar-lo o descarregar-lo en PDF. Tot queda al teu navegador." },
       ],
       exemple: {
         t: "Un exemple amb xifres reals",
@@ -371,6 +373,8 @@ export const STRINGS = {
         { t: "Regístrate para ver el detalle", d: "Solo pide tu e-mail. Con el plan Free tienes 3 consultas detalladas cada mes, gratis.", detall: "El límite se aplica en el servidor: es igual para todos y no se puede saltar desde el navegador. Sin publicidad ni terceros." },
         { t: "Descarga el informe", d: "Cada consulta genera un informe con la comparación, la normativa de la zona y las fuentes. Puedes descargarlo en PDF.", detall: "Si el municipio tiene el precio regulado, el informe muestra los límites legales que aplican." },
         { t: "Valora el alquiler de tu vivienda", d: "Pestaña «Valora»: municipio y m². Si quieres, habitaciones y estado de conservación. Devuelve un rango orientativo, nunca un precio único.", detall: "«Estado de conservación»: cómo está la vivienda (a reformar, bien, reformado, obra nueva). Cada ajuste queda escrito en el informe." },
+        { t: "Calcula si te pueden subir la renta", d: "En «Herramientas para el inquilino»: renta, fechas y cláusula. La herramienta calcula el máximo legal y explica por qué.", detall: "Si el caso es dudoso, el resultado llega marcado «a revisar». Puedes copiar un enlace con las cifras, sin nombres ni direcciones." },
+        { t: "Cuánto has pagado de más", d: "En la misma página: renta pagada, renta máxima y meses. La herramienta suma la diferencia por meses completos.", detall: "Con esas cifras puedes generar un borrador de carta, revisarlo y copiarlo o descargarlo en PDF. Todo queda en tu navegador." },
       ],
       exemple: {
         t: "Un ejemplo con cifras reales",

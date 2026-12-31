@@ -2,6 +2,105 @@
 
 Data: 2026-11-03 · Base: v0.5.0 (v9) + alineació d'arquitectura + Fase 1 completa
 
+## v85 · fases 1-3 «Eines del llogater» completes + informe fase 4 — 2026-12-31
+
+Execució de les fases 1-3 de l'encàrrec «Eines del llogater» (auditori sobre
+739015b; fases 0 ja fetes a v79 i verificades a v82). Fase 4 = INFORME + proposta
+(pendent de vistiplau de Marc, segons l'encàrrec). Fase 5 no es toca (només quan
+ell ho demani).
+
+**Fase 1 — «Em poden apujar el lloguer?»** (`src/lib/eines/actualitzacio.ts` NOU):
+funció pura amb les 7 regles de l'encàrrec EN ORDRE (temporada/habitació →
+FORA_ABAST; fora del període updateCapFrom→updateCapTo → FORA_ABAST; supera
+l'índex de referència → 0 %; pacte nou → REVISAR sens màxim; sens clàusula →
+0 % art. 18.1; contracte des del 26-5-2023 → mínim(2 %, índex pactat, IRAV);
+contracte anterior → mínim(2 %, pactat) marcat REVISAR). Font única NORM_FACTS
++ IRAV_MONTHLY (reutilitzats, mai duplicats). L'IRAV usat és el darrer PUBLICAT
+abans de la data d'actualització; entrades amb publishedAt null disponibles 31
+dies després del fi de període (regla conservadora documentada). «No ho sé» →
+resultat condicional + REVISAR. IPC/FIXE sense % → REVISAR (mai inventat).
+UI `EinesView.tsx` NOU (#/eines) + pàgina real /eines indexable (mateix patró
+que /com-funciona) + ruta a AppShell + entrada al sitemap + enllaç al peu
+(Producte) + tarja a la guia. El MENÚ SUPERIOR INTACTE (decisió de l'encàrrec;
+guarda al test). Enllaç compartible dins del hash (#/eines?p=…&du=…): només
+xifres i enums, mai noms/adreces/text lliure. Sense cap fetch: tot al navegador.
+Tests `tests/eines.test.ts` NOU (26): 6 casos de l'encàrrec (918,00 / 900,00 /
+900,00 / 909,00 / FORA_ABAST / 918,00+REVISAR) + dates límit (7 i 8-10-2026;
+31-12-2027 i 1-1-2028) + iravDisponible + guardes de cablejament.
+
+**Fase 2 — «Quant he pagat de més» + cartes** (`src/lib/eines/exces.ts` i
+`src/lib/eines/cartes/index.ts` NOUS): diferència mensual × mesos complets
+(inclusius), mai negativa, sens interessos, amb TRAMS quan la màxima va canviar;
+cas de l'encàrrec 950−918 × 6 = 192 €. Tres esborranys de carta ca/es
+(resposta a una pujada: art. 18 LAU + RDL 29/2026 DF 6a; devolució de la
+fiança: art. 36.4 interès legal passat 1 mes; renta del contracte anterior en
+zona tensada: **art. 17.2 LAU redacció Llei 12/2023**, condicionat a GRAN
+TENIDOR (LAU art. 2) i amb SERPAVI si 5 anys sens llogar — verificat amb 3
+fonts concordants, BOE bloqueja el sandbox igual que amb la DF 6a). Vista
+prèvia editable, «Copiar» i «Descarregar PDF» amb import() dinàmic de pdf-lib
+(ja dependència del projecte: cap dependència nova). Cada carta porta l'avís
+de no assessorament jurídic. PROHIBICIONS respectades i testades: mai
+«il·legal per superar la mitjana d'Incasòl» (la mitjana no és un màxim legal);
+només dades de l'usuari (marcadors [ ]). Texts de les cartes LLIURATS a Marc
+per a revisió jurídica (el lloc està en mode manteniment: res és visible al
+públic fins que ell el desactivi). Tests `tests/exces_cartes.test.ts` NOU (16).
+
+**Fase 3 — «Enganxa l'anunci»** (`src/lib/eines/anunci.ts` NOU + camp opcional
+a AnalitzaForm pas 1): extreu preu/superfície/habitacions amb regex ca/es AL
+NAVEGADOR (sense URLs ni portals). Emplena NOMÉS camps buits, l'usuari
+confirma, mai executa la consulta sola. Si hi ha 2 valors possibles no en tria
+cap (marca ambigüitat). Fiança/garanties/aval/descomptes/despeses fixades amb
+quantitat mai es confonen amb la renta (segmentació per línia/frase). Tests
+`tests/anunci.test.ts` NOU (18): casos de l'encàrrec («1.200 €/mes», «1200€»,
+«75 m²», «75m2», «3 habitacions», «3 hab.») + exclusions + ambigüitats.
+
+**Guia i Com funciona** (exactes de l'encàrrec): 2 targetes noves a GuiaView
+just després d'«Actualització de la renda» amb botó cap a /eines; fase 3
+afegida a la llista `novaA`; ComFuncionaView +2 passos breus via i18n
+howFull.passos (simètrics ca/es, frases ≤20 paraules, sense termes prohibits);
+guarda how_full_v59 C2 actualitzada 11→13 passos.
+
+**Fase 4 — INFORME (sense implementar, espera vistiplau)**: sèries per municipi
+reals a l'esquema: rentHistory (JSON anual Incasòl via update_all.sh), 
+comarcaRefHistory (254 municipis al seed), flux de contractes (RentalShareObservation,
+Socrata qww9-bvhh, v41; fallback contractsLatest punt únic), població
+(StatObservation POB_TOTAL IDESCAT), yearBuilt per edifici (Catastre). Cobertura
+del SEED: 947 municipis · 693 INCASOL · 254 COMARCA_REF · 945 amb contractsLatest
+· 302 tensats (les sèries anuals es plegen en la ingesta; la BD del sandbox va
+quedar buida al reciclatge del clúster — confirmar contra producció abans de
+construir). Reutilitzable: LineChart.tsx/BarChart.tsx (SVG pur, 0 deps, mai
+interpola), chart-palette (seriesColor/rentBandColor), analisi.ts
+(parseRentHistory/growthPct/buildCrossover/buildLinearForecast OLS), MapView
+rentColor/FullPanel/Leaflet dinàmic. Proposat: línia temporal al panell de
+municipi (LineChart: renda municipal + ref. comarca discontinuada, selector
+d'abast, font i període) i rànquing (BarChart horitzontal per comarca/Catalunya
+amb rentLatest, colors del mapa, badge tensat, filtre estimació vs dada
+municipal). PREGUNTES a Marc: gratis o Premium? agrupació del rànquing?
+COMARCA_REF com a traç o com a sèrie? incloure estimacions al rànquing?
+Script d'anàlisi: scripts/informe_series_fase4.ts.
+
+**QA navegador real** (agent-browser sobre build standalone NODE_ENV=production
+amb .next/static copiat — pas standalone que Vercel fa automàtic): 6/6 al flux
+d'eines (918,00 / fora d'abast / 900,00 / a revisar / carta 2 amb 36.4 / carta 3
+amb 17.2), guia 5/5 (targetes + textos exactes + botons), es OK via
+pr_locale (el botó d'idioma mostra l'idioma ACTUAL, no el destí), mòbil 390px
+sense overflow. Diagnòstic del 404 inicial de chunks: faltava copiar
+.next/static al standalone (ambient local; a Vercel mai passa).
+
+**Correcció d'entorn**: commit auto del sandbox (e051253, NO pujat) havia
+ressuscitat els zombis que v77 va netejar (48 components shadcn + utils.ts +
+use-toast/use-mobile/analytics + public/robots.txt/sitemap.xml/logo.svg +
+db/custom.db + tests/*.sh + examples + artefactes de proposta a data/ i
+scripts/archive). Soft-reset a v84 i neteja re-feta; kpi.tsx/skeletons.tsx
+(legítims, usats per Comparador/Analisi/RentalShare/Demografia i uiux_v60)
+RESTAURATS. eslint.config.mjs: .localpg/.zscripts/download/tool-results als
+ignores (v84).
+
+Gates: tsc 0 · eslint 0 · matriu 30/30 per procés aïllat (27 + 3 fitxers nous)
+· check_repo ✓ · next build ✓ (ƒ /eines compila; /_not-found, /manifest i
+/mantenimiento intactes) · CI: eines/exces_cartes/anunci afegits a la llista
+de .github/workflows/ci.yml (fitxers de test nous → CI, regla de l'encàrrec).
+
 ## v84 · higiene d'operació: eslint ignora directoris del sandbox — 2026-12-31
 
 `npm run lint` fallava amb EACCES perquè `eslint .` escanejava directoris locals

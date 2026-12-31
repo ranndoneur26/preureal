@@ -91,6 +91,22 @@ const S = {
       "Hi ha límits temporals i un índex de referència estatal que poden afectar l'actualització: consulta el text vigent de la LAU i el DOGC/BOE abans d'acceptar una clàusula d'actualització agressiva.",
       "A municipis amb àrea de mercat residencial tensat (resolucions del Departament de Territori) hi ha límits adicionals sobre la renda dels nous contractes.",
     ],
+    // v85 fases 1-2 — targetes de les eines (just després d'«Actualització de la
+    // renda», amb botó cap a /eines; textos EXACTES de l'encàrrec)
+    e1t: "Em poden apujar el lloguer?",
+    e1: [
+      "Indica la renda, les dates i què diu el contracte. L'eina calcula el màxim i explica per què. Si el cas és dubtós, t'ho diu.",
+      "Exemple: amb 900 € i clàusula d'IRAV, una actualització dins del període del límit extraordinari no pot passar de 918 € sense un pacte nou.",
+      "Pots copiar un enllaç amb el teu càlcul. No hi van noms ni adreces, però sí les xifres i les dates que has escrit.",
+    ],
+    e1Cta: "Obre l'eina «Em poden apujar el lloguer?»",
+    e2t: "Si has pagat de més o has de reclamar",
+    e2: [
+      "Calcula la diferència entre el que has pagat i el màxim que coneixes. És una estimació, sense interessos.",
+      "Genera un esborrany de carta, revisa'l i envia'l per un mitjà que deixi constància. Les teves dades no surten del navegador.",
+      "La mitjana de fiances de l'Incasòl serveix per comparar, no és el màxim legal.",
+    ],
+    e2Cta: "Obre l'eina «Quant he pagat de més»",
     s5t: "Checklist de clàusules abans de signar",
     s5: [
       "Identitat i titularitat: que qui signa és el propietari (o gestor autoritzat) i que l'habitatge és l'objecte del contracte.",
@@ -129,6 +145,7 @@ const S = {
       "Què és: una eina de consulta que compara el preu de l'anunci amb la referència oficial del municipi (fiances d'Incasòl), tenint en compte les característiques reals de l'habitatge (superfície, estat, habitacions) i l'estat normatiu del municipi on és. És una comparació estadística, no una taxació oficial de l'habitatge.",
       "Com s'usa: prem «Consulta» al menú, escriu el municipi o l'adreça, tria les característiques de l'habitatge i la renda que t'ofereixen. En un segon tens el resultat, sense instal·lar res.",
       "Què obtens (informe A–D): (A) el preu de referència registrat del municipi; (B) una comparativa orientativa segons les característiques de l'habitatge (càlcul estadístic, mai una taxació oficial); (C) la normativa aplicable — si és àrea de mercat residencial tensat, l'índex de referència de lloguers, el gran tenidor (SERPAVI) i l'IRAV; i (D) els serveis propers (transport, escoles, comerç — dades d'OpenStreetMap, aproximades).",
+      "Pots enganxar el text de l'anunci perquè s'emplenin preu, superfície i habitacions. Revisa'ls abans de consultar.",
       "Checklist i descàrrega: el resultat porta una llista de comprovacions marcables abans de signar i un informe imprimible que pots desar en PDF o portar imprès a la signatura.",
       "Important: és una referència orientativa amb dades oficials citades. No és una taxació oficial ni una avaluació immobiliària formal ni assessorament jurídic.",
     ],
@@ -187,6 +204,21 @@ const S = {
       "Hay límites temporales y un índice de referencia estatal que pueden afectar la actualización: consulta el texto vigente de la LAU y el DOGC/BOE antes de aceptar una cláusula de actualización agresiva.",
       "En municipios con área de mercado residencial tensionado (resoluciones del Departamento de Territorio) hay límites adicionales sobre la renta de los nuevos contratos.",
     ],
+    // v85 fases 1-2 — tarjetas de las herramientas (textos EXACTOS del encargo)
+    e1t: "¿Me pueden subir el alquiler?",
+    e1: [
+      "Indica la renta, las fechas y qué dice el contrato. La herramienta calcula el máximo y explica por qué. Si el caso es dudoso, te lo dice.",
+      "Ejemplo: con 900 € y cláusula de IRAV, una actualización dentro del periodo del límite extraordinario no puede pasar de 918 € sin un nuevo pacto.",
+      "Puedes copiar un enlace con tu cálculo. No incluye nombres ni direcciones, pero sí las cifras y fechas que has escrito.",
+    ],
+    e1Cta: "Abre la herramienta «¿Me pueden subir el alquiler?»",
+    e2t: "Si has pagado de más o tienes que reclamar",
+    e2: [
+      "Calcula la diferencia entre lo que has pagado y el máximo que conoces. Es una estimación, sin intereses.",
+      "Genera un borrador de carta, revísalo y envíalo por un medio que deje constancia. Tus datos no salen del navegador.",
+      "La media de fianzas del Incasòl sirve para comparar, no es el máximo legal.",
+    ],
+    e2Cta: "Abre la herramienta «¿Cuánto he pagado de más?»",
     s5t: "Checklist de cláusulas antes de firmar",
     s5: [
       "Identidad y titularidad: que quien firma es el propietario (o gestor autorizado) y que la vivienda es el objeto del contrato.",
@@ -225,6 +257,7 @@ const S = {
       "Qué es: una herramienta de consulta que compara el precio del anuncio con la referencia oficial del municipio (fianzas de Incasòl), teniendo en cuenta las características reales de la vivienda (superficie, estado, habitaciones) y el estado normativo del municipio donde está. Es una comparación estadística, no una tasación oficial de la vivienda.",
       "Cómo se usa: pulsa «Consulta» en el menú, escribe el municipio o la dirección, elige las características de la vivienda y la renta que te ofrecen. En un segundo tienes el resultado, sin instalar nada.",
       "Qué obtienes (informe A–D): (A) el precio de referencia registrado del municipio; (B) una comparativa orientativa según las características de la vivienda (cálculo estadístico, nunca una tasación oficial); (C) la normativa aplicable — si es área de mercado residencial tensionado, el índice de referencia de alquileres, el gran tenedor (SERPAVI) y el IRAV; y (D) los servicios cercanos (transporte, escuelas, comercio — datos de OpenStreetMap, aproximados).",
+      "Puedes pegar el texto del anuncio para rellenar precio, superficie y habitaciones. Revísalos antes de consultar.",
       "Checklist y descarga: el resultado incluye una lista de comprobaciones marcables antes de firmar y un informe imprimible que puedes guardar en PDF o llevar impreso a la firma.",
       "Importante: es una referencia orientativa con datos oficiales citados. No es una tasación oficial ni una evaluación inmobiliaria formal ni asesoramiento jurídico.",
     ],
@@ -354,6 +387,29 @@ export default function GuiaView() {
       {/* actualització renda */}
       <Card icon={<CalendarClock className="w-4 h-4 text-pine" />} title={t.s4t}>
         <Bullets items={t.s4} />
+      </Card>
+
+      {/* v85 fase 1 — eina «Em poden apujar el lloguer?» (just després de la
+          targeta d'actualització; botó cap a l'eina, tal com demana l'encàrrec) */}
+      <Card icon={<Calculator className="w-4 h-4 text-pine" />} title={t.e1t}>
+        <Bullets items={t.e1} />
+        <button
+          onClick={() => navigate("/eines")}
+          className="mt-3 inline-flex px-4 py-2 rounded-lg bg-pine text-white text-sm font-semibold hover:bg-pine2 transition-colors"
+        >
+          {t.e1Cta}
+        </button>
+      </Card>
+
+      {/* v85 fase 2 — eina «Quant he pagat de més» + cartes */}
+      <Card icon={<Receipt className="w-4 h-4 text-pine" />} title={t.e2t}>
+        <Bullets items={t.e2} />
+        <button
+          onClick={() => navigate("/eines")}
+          className="mt-3 inline-flex px-4 py-2 rounded-lg bg-pine text-white text-sm font-semibold hover:bg-pine2 transition-colors"
+        >
+          {t.e2Cta}
+        </button>
       </Card>
 
       {/* checklist */}

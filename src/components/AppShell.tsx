@@ -22,6 +22,9 @@ import ComparadorView from "@/components/views/ComparadorView";
 import AnalisiView from "@/components/views/AnalisiView";
 import GuiaView from "@/components/views/GuiaView";
 import ComFuncionaView from "@/components/views/ComFuncionaView";
+// v85 fase 1 — Eines del llogater (NO va al menú superior, decisió de
+// l'encàrrec: s'enllaça des de la guia i del peu).
+import EinesView from "@/components/views/EinesView";
 import SubscriptionResultView from "@/components/views/SubscriptionResultView";
 import ReportResultView from "@/components/views/ReportResultView";
 import CookieConsent from "@/components/CookieConsent";
@@ -138,6 +141,7 @@ export default function AppShell() {
           {view === "/analisi" && <AnalisiView />}
           {view === "/guia" && <GuiaView />}
           {view === "/com-funciona" && <ComFuncionaView />}
+          {view === "/eines" && <EinesView />}
           {view === "/preus" && <PricingView />}
           {view === "/subscripcio/exit" && <SubscriptionResultView mode="exit" />}
           {view === "/subscripcio/cancelat" && <SubscriptionResultView mode="cancelat" />}
@@ -340,6 +344,7 @@ function Footer() {
                 <div className="font-semibold text-white mb-2">{ca ? "Producte" : "Producto"}</div>
                 <div className="flex flex-col gap-1.5">
                   {footLink("/com-funciona", t.howFull.nav)}
+                  {footLink("/eines", ca ? "Eines del llogater" : "Herramientas para el inquilino")}
                   {footLink("/analitza", ca ? "Consulta el preu real registrat" : "Consulta el precio real registrado")}
                   {footLink("/estima", ca ? "Valora el lloguer del teu habitatge" : "Valora el alquiler de tu vivienda")}
                   {footLink("/mapa", t.nav.mapa)}

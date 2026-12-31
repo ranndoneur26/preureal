@@ -15,6 +15,7 @@ import {
   type GateKind,
 } from "@/components/emailfirst/EmailFirst";
 import { buildSignupRedirect, returnRouteFor } from "@/lib/email-first";
+import { extreuAnunci, type AnunciExtret } from "@/lib/eines/anunci";
 
 /**
  * F1 «Consulta el preu real registrat» — formulari compartit.
@@ -124,6 +125,12 @@ export default function AnalitzaForm({
   const [step, setStep] = useState<1 | 2>(1);
   const munBoxRef = useRef<HTMLDivElement>(null);
   const geoBoxRef = useRef<HTMLDivElement>(null);
+  // v85 fase 3 — «Enganxa l'anunci»: camp OPCIONAL al primer pas. Extreure
+  // preu/superfície/habitacions passa AL NAVEGADOR (funció pura, sense URL
+  // ni portals). Emplena NOMÉS camps buits, l'usuari confirma i mai s'executa
+  // la consulta sola (cap efecte que cridi executeQuery des d'aquí).
+  const [anunciText, setAnunciText] = useState("");
+  const [anunciExtret, setAnunciExtret] = useState<AnunciExtret | null>(null);
 
   // v46 — flux email-first (e-mail primera casella + taula de decisió)
   const ef = useEmailFirst("analitza");
@@ -396,6 +403,54 @@ export default function AnalitzaForm({
                   </li>
                 ))}
               </ul>
+            )}
+          </div>
+
+          {/* v85 fase 3 — enganxa l'anunci (opcional, primer pas) */}
+          <div>
+            <label className={labelCls} htmlFor="analitza-anunci">
+              {ca ? "Enganxa l'anunci (opcional)" : "Pega el anuncio (opcional)"}
+            </label>
+            <textarea
+              id="analitza-anunci"
+              value={anunciText}
+              rows={3}
+              placeholder={ca
+                ? "Enganxa aquí el text de l'anunci per omplir preu, superfície i habitacions…"
+                : "Pega aquí el texto del anuncio para rellenar precio, superficie y habitaciones…"}
+              className={`${inputCls} resize-y`}
+              onChange={(e) => {
+                const txt = e.target.value;
+                setAnunciText(txt);
+                const ext = extreuAnunci(txt);
+                setAnunciExtret(txt.trim().length >= 5 ? ext : null);
+                // només camps BUITS; si un camp és ambigu, no s'emplena
+                setV((prev) => ({
+                  ...prev,
+                  priceEurMonth:
+                    ext.preu !== null && prev.priceEurMonth === "" ? String(ext.preu) : prev.priceEurMonth,
+                  surfaceM2:
+                    ext.superficieM2 !== null && prev.surfaceM2 === ""
+                      ? String(Math.round(ext.superficieM2))
+                      : prev.surfaceM2,
+                  rooms:
+                    ext.habitacions !== null && prev.rooms === "" ? String(ext.habitacions) : prev.rooms,
+                }));
+              }}
+            />
+            {anunciExtret && (anunciExtret.avisos.ca.length > 0 || anunciExtret.precis.preuAmbigu || anunciExtret.precis.superficieAmbigua || anunciExtret.precis.habitacionsAmbigues) && (
+              <ul className="mt-1.5 space-y-0.5">
+                {anunciExtret.avisos[ca ? "ca" : "es"].map((a, i) => (
+                  <li key={i} className="text-[11px] text-ember">{a}</li>
+                ))}
+              </ul>
+            )}
+            {anunciExtret && !anunciExtret.precis.preuAmbigu && !anunciExtret.precis.superficieAmbigua && !anunciExtret.precis.habitacionsAmbigues && anunciExtret.preu !== null && (
+              <p className="mt-1.5 text-[11px] text-stone">
+                {ca
+                  ? "Revisa els camps del pas 2 abans de consultar: el text enganxat pot portar valors que no encaixen."
+                  : "Revisa los campos del paso 2 antes de consultar: el texto pegado puede llevar valores que no encajan."}
+              </p>
             )}
           </div>
 

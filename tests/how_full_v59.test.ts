@@ -72,9 +72,9 @@ describe("v59 — BLOQUE C: guia completa «Com funciona»", () => {
     expect(shape(STRINGS.ca.howFull)).toBe(shape(STRINGS.es.howFull));
   });
 
-  test("C2. 11 passos, FAQ ≥8 i glossari 10 (cobreix el producte real del C1)", () => {
-    expect(ca.passos.length).toBe(11);
-    expect(es.passos.length).toBe(11);
+  test("C2. 13 passos (11 + 2 eines «Eines del llogater» v85), FAQ ≥8 i glossari 10", () => {
+    expect(ca.passos.length).toBe(13);
+    expect(es.passos.length).toBe(13);
     expect(ca.faq.length).toBeGreaterThanOrEqual(8);
     expect(es.faq.length).toBeGreaterThanOrEqual(8);
     expect(ca.glossari.length).toBe(10);
