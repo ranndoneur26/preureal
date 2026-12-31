@@ -2,6 +2,15 @@
 
 Data: 2026-11-03 · Base: v0.5.0 (v9) + alineació d'arquitectura + Fase 1 completa
 
+## v84 · higiene d'operació: eslint ignora directoris del sandbox — 2026-12-31
+
+`npm run lint` fallava amb EACCES perquè `eslint .` escanejava directoris locals
+que mai contenen codi del projecte i que el sandbox deixa amb permisos de root:
+`.localpg/` (clúster PostgreSQL de scripts/pg_local.sh), `.zscripts/`,
+`download/` i `tool-results/` (artefactes de l'entorn). Afegits als `ignores`
+de eslint.config.mjs; cap fitxer de l'app tocat. Gates: lint exit 0 ·
+typecheck 0 · matriu 27/27 per procés aïllat · check_repo ✓.
+
 ## v83 · 404 de marca + manifest PWA + documentació del mode manteniment — 2026-12-30
 
 Tres millores d'operació autocontingudes (sense tocar res legal ni de producte),

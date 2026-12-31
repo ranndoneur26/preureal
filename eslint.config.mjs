@@ -44,7 +44,11 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     "no-useless-escape": "off",
   },
 }, {
-  ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills", "scripts/**"]
+  // v84 · directoris que mai contenen codi del projecte: .localpg (clúster
+  // PostgreSQL local de scripts/pg_local.sh) i .zscripts / download /
+  // tool-results (artefactes del sandbox). Sense això `npm run lint` falla
+  // amb EACCES quan aquests directoris queden amb permisos de root.
+  ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", ".localpg/**", ".zscripts/**", "download/**", "tool-results/**", "skills", "scripts/**"]
 }];
 
 export default eslintConfig;
