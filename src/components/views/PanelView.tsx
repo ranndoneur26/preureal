@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/app-context";
 import { useUserPlan } from "@/hooks/use-user-plan";
 import { diffPlanKeys, labelForDiffKey, dataNote, type PlanIdLite, type PlanShapeLite } from "@/lib/plan-change";
-import { User, CreditCard, History, Star, GitCompare, FileText, Shield, Trash2, Settings, BadgeCheck, MailWarning, Download, ExternalLink, Search, BookOpen, Check, X as XIcon, AlertCircle, Lock, Fingerprint, Bell, Scale } from "lucide-react";
+import { User, CreditCard, History, Star, GitCompare, FileText, Shield, Trash2, Settings, BadgeCheck, MailWarning, Download, ExternalLink, Search, BookOpen, Check, X as XIcon, AlertCircle, Lock, Fingerprint, Bell, Scale, Telescope, Building2, MapPin, Pencil, Plus } from "lucide-react";
 
 interface BillingData {
   subscriptions: Array<{ id: string; plan: string; status: string; demo: boolean; currentPeriodEnd: string | null; createdAt: string }>;
@@ -21,7 +21,7 @@ export default function PanelView() {
     if (typeof window === "undefined") return "resum";
     const hq = window.location.hash.split("?")[1] || "";
     const t = hq ? new URLSearchParams(hq).get("tab") : null;
-    const KNOWN = ["resum", "perfil", "facturacio", "historial", "preferits", "comparacions", "informes", "alertes", "normativa", "seguretat"];
+    const KNOWN = ["resum", "perfil", "facturacio", "historial", "preferits", "comparacions", "informes", "alertes", "normativa", "seguretat", "observatori"];
     return t && KNOWN.includes(t) ? t : "resum";
   });
   const [busy, setBusy] = useState(false);
@@ -75,6 +75,18 @@ export default function PanelView() {
   const [normQ, setNormQ] = useState("");
   const [normOpts, setNormOpts] = useState<Array<{ code: string; name: string }>>([]);
   const [normBusy, setNormBusy] = useState(false);
+  // ── Observatori Personal del Lloguer (F2, D1 aprovada: Opció A — hub additiu
+  // dins del panell actual). Res de nou s'inventa: zones = Favorite MUNI,
+  // vivendes = Favorite BUILDING, alertes = UserAlert, dades = ImportRun,
+  // informe = MonthlyReport (taula nova D2, F5 l'omplirà → null avui).
+  const [obsSummary, setObsSummary] = useState<any | null>(null);
+  const [obsZonesLlista, setObsZonesLlista] = useState<any[] | null>(null);
+  const [obsVivendesLlista, setObsVivendesLlista] = useState<any[] | null>(null);
+  const [obsLocked, setObsLocked] = useState(false);
+  const [obsBusy, setObsBusy] = useState(false);
+  const [obsMsg, setObsMsg] = useState<string | null>(null);
+  const [obsRefcat, setObsRefcat] = useState("");
+  const [aliasEdit, setAliasEdit] = useState<{ entityKey: string; value: string } | null>(null);
   // timers de cerca (debounce) — SEMPRE abans del primer return condicional
   // (regla dels hooks: mateix ordre a cada render).
   const timerAlerts = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -175,7 +187,26 @@ export default function PanelView() {
         setLastLoginAt(r.d.lastLoginAt || null);
       } else setActivity([]);
     }
-  }, [history, favorites, comparisons, alerts, billing, myReports, activity]);
+    // Observatori (F2): una crida pel resum + zones + vivendes en paral·lel.
+    // 403 PLAN_REQUIRED (Pro exclusiu, PRD §10) → pestaña blocada amb teaser,
+    // mateix patró v5 que preferits/alertes (mai una llista buida que confon).
+    if (tabId === "observatori" && obsSummary === null) {
+      const [s, z, v] = await Promise.all([
+        j("/api/observatori"),
+        j("/api/observatori/zones"),
+        j("/api/observatori/vivendes"),
+      ]);
+      if (s?.status === 403) {
+        setObsLocked(true); setObsSummary({ blocked: true });
+      } else if (s?.ok && s.d) {
+        setObsSummary(s.d);
+        if (z?.ok && z.d) setObsZonesLlista(z.d.zones || []);
+        if (v?.ok && v.d) setObsVivendesLlista(v.d.vivendes || []);
+      } else {
+        setObsSummary({ error: true });
+      }
+    }
+  }, [history, favorites, comparisons, alerts, billing, myReports, activity, obsSummary]);
 
   // lint v2: la càrrega de la pestanya s'arrenca en una continuació asíncrona
   // (loadTab posa estat; mai síncron dins de l'efecte)
@@ -619,6 +650,109 @@ export default function PanelView() {
   const favoriteMapHref = (f: any) =>
     f.buildingId ? `/mapa?edifici=${encodeURIComponent(f.buildingId)}` : `/mapa?mun=${encodeURIComponent(f.municipalityCode || "")}`;
 
+  // ── Observatori (F2): accions del hub — totes contra les rutes pròpies
+  // /api/observatori/* (gating Pro al servidor). Zones i vivendes SÓN els
+  // mateixos Favorite: aquí només es llegeixen, s'eliminen i (vivendes) s'hi
+  // afegeixen per refcat; cap segon sistema paral·lel (decisió D1). ──
+  const obsReloadZones = async () => {
+    const r = await fetch("/api/observatori/zones", { cache: "no-store" });
+    if (r.ok) { const d = await r.json(); setObsZonesLlista(d.zones || []); }
+  };
+  const obsReloadVivendes = async () => {
+    const r = await fetch("/api/observatori/vivendes", { cache: "no-store" });
+    if (r.ok) { const d = await r.json(); setObsVivendesLlista(d.vivendes || []); }
+  };
+  const obsReloadSummary = async () => {
+    const r = await fetch("/api/observatori", { cache: "no-store" });
+    if (r.ok) setObsSummary(await r.json());
+  };
+
+  const obsDeleteZone = async (entityKey: string) => {
+    setObsBusy(true); setObsMsg(null);
+    try {
+      const r = await fetch(`/api/observatori/zones?key=${encodeURIComponent(entityKey)}`, { method: "DELETE" });
+      if (r.ok) { await Promise.all([obsReloadZones(), obsReloadSummary()]); }
+      else setObsMsg(locale === "ca" ? "No s'ha pogut esborrar la zona." : "No se pudo borrar la zona.");
+    } finally { setObsBusy(false); }
+  };
+
+  const obsDeleteVivenda = async (entityKey: string) => {
+    setObsBusy(true); setObsMsg(null);
+    try {
+      const r = await fetch(`/api/observatori/vivendes?key=${encodeURIComponent(entityKey)}`, { method: "DELETE" });
+      if (r.ok) { await Promise.all([obsReloadVivendes(), obsReloadSummary()]); }
+      else setObsMsg(locale === "ca" ? "No s'ha pogut esborrar la vivenda." : "No se pudo borrar la vivienda.");
+    } finally { setObsBusy(false); }
+  };
+
+  const obsAddVivenda = async () => {
+    const rc = obsRefcat.trim();
+    if (!rc) return;
+    setObsBusy(true); setObsMsg(null);
+    try {
+      const r = await fetch("/api/observatori/vivendes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refcat: rc }),
+      });
+      if (r.ok) {
+        const d = await r.json();
+        setObsVivendesLlista(d.vivendes || []);
+        setObsRefcat("");
+        await obsReloadSummary();
+      } else {
+        const d = await r.json().catch(() => ({}));
+        if (d?.error === "OBS_VIVENDES_LIMIT") {
+          setObsMsg(locale === "ca"
+            ? `Límit de vivendes del pla assolit (${d.limit}). En pots vigilar ${d.limit}.`
+            : `Límite de viviendas del plan alcanzado (${d.limit}). Puedes vigilar ${d.limit}.`);
+        } else if (d?.error === "REFCAT_NO_RTT") {
+          setObsMsg(locale === "ca"
+            ? "La parcel·la existeix, però l'edifici no és a la cartografia carregada: obre'l al mapa (zoom 16+) i desa'l amb l'estrella."
+            : "La parcela existe, pero el edificio no está en la cartografía cargada: ábrelo en el mapa (zoom 16+) y guárdalo con la estrella.");
+        } else if (d?.error === "BAD_REFCAT") {
+          setObsMsg(locale === "ca"
+            ? "Referència catastral no vàlida (14 caràcters + sufix, p. ex. 0801901DF3851E)."
+            : "Referencia catastral no válida (14 caracteres + sufijo, p. ej. 0801901DF3851E).");
+        } else if (r.status === 404) {
+          setObsMsg(locale === "ca"
+            ? "Referència catastral no trobada a Catalunya."
+            : "Referencia catastral no encontrada en Cataluña.");
+        } else {
+          setObsMsg(locale === "ca" ? "No s'ha pogut desar la vivenda." : "No se pudo guardar la vivienda.");
+        }
+      }
+    } finally { setObsBusy(false); }
+  };
+
+  const obsSaveAlias = async () => {
+    if (!aliasEdit) return;
+    setObsBusy(true); setObsMsg(null);
+    try {
+      const r = await fetch("/api/observatori/vivendes", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entityKey: aliasEdit.entityKey, label: aliasEdit.value || null }),
+      });
+      if (r.ok) { setAliasEdit(null); await obsReloadVivendes(); }
+      else setObsMsg(locale === "ca" ? "No s'ha pogut desar l'àlies." : "No se pudo guardar el alias.");
+    } finally { setObsBusy(false); }
+  };
+
+  // Formata una data ISO curta (ca/es) per al hub — robust: «—» si ve buida.
+  const obsDate = (iso: string | null | undefined) => {
+    if (!iso) return "—";
+    try { return new Date(iso).toLocaleDateString(locale === "es" ? "es-ES" : "ca-ES", { day: "numeric", month: "short", year: "numeric" }); }
+    catch { return "—"; }
+  };
+  // Varianta COMPACTA numèrica (31/12/2026) per a la targeta KPI «Última dada»:
+  // la forma llarga amb nom de mes fa wrap de 3 línies a mòbil (QA visual F2).
+  const obsDateShort = (iso: string | null | undefined) => {
+    if (!iso) return "—";
+    try { return new Date(iso).toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" }); }
+    catch { return "—"; }
+  };
+
   // ── FASE 2 (plans migració): helpers d'alertes (UserAlert) i mòdul normatiu ──
   // (els useRef dels timers viuen AMUNT, amb la resta de hooks)
 
@@ -694,6 +828,10 @@ export default function PanelView() {
     ["alertes", locale === "ca" ? "Alertes" : "Alertas", Bell],
     ["normativa", locale === "ca" ? "Normativa" : "Normativa", Scale],
     ["seguretat", locale === "ca" ? "Seguretat" : "Seguridad", Shield],
+    // Observatori Personal del Lloguer (F2, D1): hub PRO al final, després de
+    // les funcions que consolida (preferits, alertes, comparacions). Candau per
+    // a qualsevol pla sense features.observatori (avui: Gratuït i Premium).
+    ["observatori", locale === "ca" ? "Observatori" : "Observatorio", Telescope],
   ] as const;
 
   return (
@@ -745,6 +883,9 @@ export default function PanelView() {
                 FASE 1 (plans migració): «historial» ja NO es blocada al Gratuït (TTL 7 dies).
                 FASE 2 (plans migració): «alertes» i «normativa» són del pla Premium («Nou»). */}
             {((id === "preferits") || (id === "alertes" || id === "normativa")) && u.plan === "FREE" && (
+              <Lock className="w-3 h-3 opacity-60" aria-hidden />
+            )}
+            {id === "observatori" && u.plan !== "PRO" && (
               <Lock className="w-3 h-3 opacity-60" aria-hidden />
             )}
           </button>
@@ -1851,6 +1992,269 @@ export default function PanelView() {
               {locale === "ca" ? "Elimina el meu compte definitivament" : "Elimina mi cuenta definitivamente"}
             </button>
           </div>
+        </div>
+      )}
+
+      {/* OBSERVATORI — Observatori Personal del Lloguer (F2, D1 aprovada: Opció A.
+          Hub PRO que CONSOLIDA el que ja funciona (preferits, alertes, comparador)
+          sense duplicar-los: resum superior + zones vigilades + vivendes. F3 hi
+          afegirà sèries i variacions; F4 el feed d'activitat i notificacions. */}
+      {tab === "observatori" && (
+        <div className="mt-6 space-y-6">
+          {obsMsg && (
+            <div className="rounded-xl bg-ambersoft2 border border-amberline2 text-sm p-3 text-ember3">{obsMsg}</div>
+          )}
+
+          {/* Pla sense accés (PRD §10: Pro exclusiu) — teaser, mai llista buida */}
+          {obsLocked ? (
+            <div className="bg-card rounded-2xl border border-line p-6 text-center">
+              <div className="mx-auto w-10 h-10 rounded-full bg-ambersoft2 border border-amberline2 flex items-center justify-center">
+                <Lock className="w-5 h-5 text-ember3" />
+              </div>
+              <p className="mt-3 text-sm font-semibold text-pine">
+                {locale === "ca" ? "L'Observatori és del pla Pro" : "El Observatorio es del plan Pro"}
+              </p>
+              <p className="mt-1 text-sm text-moss max-w-md mx-auto leading-relaxed">
+                {locale === "ca"
+                  ? "Zones vigilades, vivendes guardades per referència catastral, alertes i informe mensual personalitzat, tot en un sol lloc. El teu pla Premium manté intactes preferits, alertes i informes."
+                  : "Zonas vigiladas, viviendas guardadas por referencia catastral, alertas e informe mensual personalizado, todo en un solo lugar. Tu plan Premium mantiene intactos favoritos, alertas e informes."}
+              </p>
+              <button onClick={() => navigate("/preus")} className="mt-4 px-4 py-2 rounded-lg bg-ember text-white text-xs font-bold hover:bg-ember2">
+                {locale === "ca" ? "Veure Pro" : "Ver Pro"}
+              </button>
+            </div>
+          ) : obsSummary === null ? (
+            <div className="bg-card rounded-2xl border border-line p-6">
+              <p className="text-sm text-stone">…</p>
+            </div>
+          ) : obsSummary?.blocked ? null : (
+            <>
+              {/* Resum superior (PRD §3): comptadors + dades + informe */}
+              <div className="bg-card rounded-2xl border border-line p-6">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <h3 className="font-bold flex items-center gap-2">
+                    <Telescope className="w-4.5 h-4.5 text-pine" />
+                    {locale === "ca" ? "Observatori del lloguer" : "Observatorio del alquiler"}
+                  </h3>
+                  <span className="text-xs text-stone">
+                    {locale === "ca" ? "Tot el que vigiles, en un lloc" : "Todo lo que vigilas, en un lugar"}
+                  </span>
+                </div>
+                <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-xl border border-line bg-cream p-3">
+                    <div className="text-xs text-stone">{locale === "ca" ? "Zones vigilades" : "Zonas vigiladas"}</div>
+                    <div className="text-lg font-extrabold text-pine">
+                      {obsSummary?.counts?.zones ?? 0}<span className="text-xs font-normal text-stone"> / {obsSummary?.limits?.zonesMax ?? "—"}</span>
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-line bg-cream p-3">
+                    <div className="text-xs text-stone">{locale === "ca" ? "Vivendes" : "Viviendas"}</div>
+                    <div className="text-lg font-extrabold text-pine">
+                      {obsSummary?.counts?.vivendes ?? 0}<span className="text-xs font-normal text-stone"> / {obsSummary?.limits?.vivendesMax ?? "—"}</span>
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-line bg-cream p-3">
+                    <div className="text-xs text-stone">{locale === "ca" ? "Alertes actives" : "Alertas activas"}</div>
+                    <div className="text-lg font-extrabold text-pine">{obsSummary?.counts?.alertesActives ?? 0}</div>
+                  </div>
+                  <div className="rounded-xl border border-line bg-cream p-3">
+                    <div className="text-xs text-stone">{locale === "ca" ? "Última dada" : "Último dato"}</div>
+                    <div className="text-sm font-bold text-pine" title={obsSummary?.ultimesDades?.source || ""}>
+                      {obsDateShort(obsSummary?.ultimesDades?.createdAt)}
+                    </div>
+                  </div>
+                </div>
+                {/* Informe mensual (F5 el generarà; avui cita l'estat real) */}
+                <p className="mt-3 text-xs text-stone leading-relaxed">
+                  {locale === "ca"
+                    ? `Informe mensual personalitzat: ${obsSummary?.ultimInforme ? `últim generat el ${obsDate(obsSummary.ultimInforme.createdAt)}` : "el primer es generarà quan la fase d'informes estigui activa"}. Les dates venen de les importacions oficials (Incasòl, INE).`
+                    : `Informe mensual personalizado: ${obsSummary?.ultimInforme ? `último generado el ${obsDate(obsSummary.ultimInforme.createdAt)}` : "el primero se generará cuando la fase de informes esté activa"}. Las fechas provienen de las importaciones oficiales (Incasol, INE).`}
+                </p>
+              </div>
+
+              {/* ZONES VIGILADES (Favorite MUNI enriquit) */}
+              <div className="bg-card rounded-2xl border border-line p-6">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h3 className="font-bold">{locale === "ca" ? "Les meves zones vigilades" : "Mis zonas vigiladas"}</h3>
+                  <button onClick={() => navigate("/mapa")} className="text-xs text-pine underline flex items-center gap-1">
+                    <Plus className="w-3.5 h-3.5" />
+                    {locale === "ca" ? "Afegeix-ne des del mapa" : "Añádelas desde el mapa"}
+                  </button>
+                </div>
+                {obsZonesLlista === null ? (
+                  <p className="text-sm text-stone mt-3">…</p>
+                ) : obsZonesLlista.length === 0 ? (
+                  <div className="text-center py-4">
+                    <p className="text-sm text-stone">
+                      {locale === "ca"
+                        ? "Encara no vigiles cap zona. Desa municipis amb l'estrella del mapa i apareixeran aquí amb el preu vigent."
+                        : "Aún no vigilas ninguna zona. Guarda municipios con la estrella del mapa y aparecerán aquí con el precio vigente."}
+                    </p>
+                    <button onClick={() => navigate("/mapa")} className="mt-3 px-4 py-2 rounded-lg bg-pine text-white text-xs font-bold">
+                      {locale === "ca" ? "Explora el mapa" : "Explora el mapa"}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-3 space-y-3">
+                    {obsZonesLlista.map((z: any) => (
+                      <div key={z.entityKey} className="border border-sand2 rounded-xl p-4">
+                        <div className="flex items-start justify-between gap-3 flex-wrap">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <MapPin className="w-4 h-4 text-ember shrink-0" />
+                              <b className="text-sm">{z.municipi?.name || z.entityKey}</b>
+                              {z.municipi?.comarca && <span className="text-xs text-stone">· {z.municipi.comarca}</span>}
+                              {z.municipi?.isTense && (
+                                <span className="text-[10px] font-bold uppercase tracking-wide bg-embersoft text-ember3 border border-emberline rounded-full px-2 py-0.5">
+                                  {locale === "ca" ? "Zona tensionada" : "Zona tensionada"}
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1.5 text-sm">
+                              {z.municipi?.rentLatest != null ? (
+                                <>
+                                  <b className="text-pine">{z.municipi.rentLatest.toLocaleString(locale === "es" ? "es-ES" : "ca-ES")} €/{locale === "ca" ? "mes" : "mes"}</b>
+                                  <span className="text-xs text-stone">
+                                    {" "}· {z.municipi.rentPeriod || "—"}
+                                    {z.municipi.rentSource === "COMARCA_REF" &&
+                                      ` · ${locale === "ca" ? "referència de comarca (estimació)" : "referencia de comarca (estimación)"}`}
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="text-xs text-stone">{locale === "ca" ? "Dades no disponibles" : "Datos no disponibles"}</span>
+                              )}
+                            </div>
+                            <div className="mt-1 text-xs text-stone">
+                              {locale === "ca" ? "Vigilada des de" : "Vigilada desde"} {obsDate(z.incorporada)}
+                              {z.alertesActives > 0 && (
+                                <> · <Bell className="w-3 h-3 inline-block -mt-0.5" /> {z.alertesActives} {locale === "ca" ? "alertes" : "alertas"}</>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 flex-wrap shrink-0">
+                            {z.municipi?.slug && (
+                              <a href={`/lloguer/${z.municipi.slug}`} className="text-xs text-pine underline">{locale === "ca" ? "Fitxa" : "Ficha"}</a>
+                            )}
+                            <button onClick={() => navigate(`/mapa?mun=${encodeURIComponent(z.municipi?.code || "")}`)} className="text-xs text-pine underline">{locale === "ca" ? "Al mapa" : "Al mapa"}</button>
+                            <button onClick={() => navigate("/comparador")} className="text-xs text-pine underline">{locale === "ca" ? "Comparar" : "Comparar"}</button>
+                            <button onClick={() => setTab("alertes")} className="text-xs text-pine underline">{locale === "ca" ? "Alertes" : "Alertas"}</button>
+                            <button onClick={() => obsDeleteZone(z.entityKey)} disabled={obsBusy} className="text-xs text-stone underline disabled:opacity-50">
+                              {locale === "ca" ? "Esborra" : "Borra"}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    <p className="text-xs text-stone">
+                      {locale === "ca"
+                        ? "F3 del projecte hi afegirà la variació entre períodes comparables i la mini-gràfica d'evolució."
+                        : "La F3 del proyecto añadirá la variación entre períodos comparables y la mini-gráfica de evolución."}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* VIVENDES (Favorite BUILDING + refcat + alias) */}
+              <div className="bg-card rounded-2xl border border-line p-6">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h3 className="font-bold">{locale === "ca" ? "Vivendes i edificis vigilats" : "Viviendas y edificios vigilados"}</h3>
+                  <span className="text-xs text-stone">
+                    {obsVivendesLlista?.length ?? 0} / {obsSummary?.limits?.vivendesMax ?? "—"}
+                  </span>
+                </div>
+                {/* Afegir per referència catastral (PRD §6) */}
+                <div className="mt-3 flex gap-2 flex-wrap">
+                  <input
+                    value={obsRefcat}
+                    onChange={(e) => setObsRefcat(e.target.value.toUpperCase())}
+                    onKeyDown={(e) => { if (e.key === "Enter") obsAddVivenda(); }}
+                    placeholder={locale === "ca" ? "Referència catastral (p. ex. 0801901DF3851E)" : "Referencia catastral (p. ej. 0801901DF3851E)"}
+                    className="flex-1 min-w-56 px-3 py-2 rounded-lg border border-line text-sm bg-card"
+                    disabled={obsBusy}
+                  />
+                  <button onClick={obsAddVivenda} disabled={obsBusy || !obsRefcat.trim()} className="px-4 py-2 rounded-lg bg-ember text-white text-xs font-bold disabled:opacity-50 flex items-center gap-1">
+                    <Plus className="w-3.5 h-3.5" />
+                    {locale === "ca" ? "Vigila" : "Vigilar"}
+                  </button>
+                </div>
+                <p className="mt-1 text-xs text-stone">
+                  {locale === "ca"
+                    ? "També pots desar un edifici des del mapa amb l'estrella; aquí el veuràs amb el seu àlies editable."
+                    : "También puedes guardar un edificio desde el mapa con la estrella; aquí lo verás con su alias editable."}
+                </p>
+                {obsVivendesLlista === null ? (
+                  <p className="text-sm text-stone mt-3">…</p>
+                ) : obsVivendesLlista.length === 0 ? (
+                  <p className="text-sm text-stone mt-3">
+                    {locale === "ca"
+                      ? "Encara no vigiles cap vivenda."
+                      : "Aún no vigilas ninguna vivienda."}
+                  </p>
+                ) : (
+                  <div className="mt-3 space-y-3">
+                    {obsVivendesLlista.map((v: any) => {
+                      // narrowing explícit: dins dels handlers anidats TS no
+                      // infereix que aliasEdit és no-null per la condició del
+                      // ternari de sota (aliasEdit?.entityKey === v.entityKey).
+                      const ae = aliasEdit !== null && aliasEdit.entityKey === v.entityKey ? aliasEdit : null;
+                      return (
+                      <div key={v.entityKey} className="border border-sand2 rounded-xl p-4">
+                        <div className="flex items-start justify-between gap-3 flex-wrap">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <Building2 className="w-4 h-4 text-pine shrink-0" />
+                              {ae ? (
+                                <span className="flex items-center gap-1">
+                                  <input
+                                    autoFocus
+                                    value={ae.value}
+                                    onChange={(e) => setAliasEdit({ entityKey: v.entityKey, value: e.target.value.slice(0, 120) })}
+                                    onKeyDown={(e) => { if (e.key === "Enter") obsSaveAlias(); if (e.key === "Escape") setAliasEdit(null); }}
+                                    className="px-2 py-1 rounded-lg border border-line text-sm bg-card w-52"
+                                    placeholder={locale === "ca" ? "Àlies (p. ex. «Pis de la cugada»)" : "Alias (p. ej. «Piso del centro»)"}
+                                  />
+                                  <button onClick={obsSaveAlias} disabled={obsBusy} className="text-pine" title={locale === "ca" ? "Desa" : "Guardar"}><Check className="w-4 h-4" /></button>
+                                  <button onClick={() => setAliasEdit(null)} className="text-stone" title={locale === "ca" ? "Cancel·la" : "Cancelar"}><XIcon className="w-4 h-4" /></button>
+                                </span>
+                              ) : (
+                                <>
+                                  <b className="text-sm">{v.alias || v.refcat || v.entityKey}</b>
+                                  <button onClick={() => setAliasEdit({ entityKey: v.entityKey, value: v.alias || "" })} className="text-stone hover:text-pine" title={locale === "ca" ? "Edita l'àlies" : "Editar el alias"}>
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                            <div className="mt-1 text-xs text-stone space-y-0.5">
+                              <div>RC: <span className="font-mono">{v.refcat || "—"}</span>{v.adreca ? ` · ${v.adreca}` : ""}{v.anyConstruccio ? ` · ${locale === "ca" ? "any" : "año"} ${v.anyConstruccio}` : ""}</div>
+                              <div>
+                                {v.municipi
+                                  ? <>{v.municipi.name}{v.municipi.rentLatest != null ? ` · ${v.municipi.rentLatest.toLocaleString(locale === "es" ? "es-ES" : "ca-ES")} €/${locale === "ca" ? "mes" : "mes"} (${v.municipi.rentPeriod || "—"})` : ` · ${locale === "ca" ? "dades no disponibles" : "datos no disponibles"}`}{v.municipi.isTense ? ` · ${locale === "ca" ? "zona tensionada" : "zona tensionada"}` : ""}</>
+                                  : locale === "ca" ? "Municipi no resolt" : "Municipio no resuelto"}
+                              </div>
+                              <div>{locale === "ca" ? "Vigilada des de" : "Vigilada desde"} {obsDate(v.incorporada)}</div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                            <button onClick={() => navigate(`/mapa?edifici=${encodeURIComponent(v.buildingId)}`)} className="text-xs text-pine underline">{locale === "ca" ? "Al mapa" : "Al mapa"}</button>
+                            <button onClick={() => obsDeleteVivenda(v.entityKey)} disabled={obsBusy} className="text-xs text-stone underline disabled:opacity-50">
+                              {locale === "ca" ? "Esborra" : "Borra"}
+                            </button>
+                          </div>
+                        </div>
+                        <p className="mt-2 text-xs text-stone leading-relaxed">
+                          {locale === "ca"
+                            ? "El preu que es mostra és la mitjana MUNICIPAL registrada (fiances Incasòl): cap font oficial publica preu individual per edifici."
+                            : "El precio mostrado es la media MUNICIPAL registrada (fianzas Incasol): ninguna fuente oficial publica precio individual por edificio."}
+                        </p>
+                      </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>

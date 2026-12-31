@@ -47,6 +47,10 @@ model User {
   subscriptionUsages SubscriptionUsage[]
   passkeys           PasskeyCredential[]
   reportPurchases    ReportPurchase[]
+  // Observatori Personal del Lloguer (D1+D2 aprovades, F2) — taules NOVES:
+  // canal in-app i informe mensual. Cap taula existent no es toca.
+  notifications       UserNotification[]
+  monthlyReports     MonthlyReport[]
 
   @@index([role])
   @@index([plan])
@@ -633,4 +637,52 @@ model RentalShareObservation {
   @@unique([municipalityCode, referenceKey])
   @@index([municipalityCode])
   @@index([dataStatus])
+}
+
+// ─── Observatori Personal del Lloguer — FASE 2 (D1+D2 aprovades per Marc) ────
+// Decisió D2 de l'informe de Fase 1: MIGRACIÓ 100% ADDITIVA — dues taules NOVES,
+// cap taula existent modificada. El hub «Observatori» (decisió D1, Opció A)
+// viu sobre el que ja funciona: Favorite (zones = "MUNI:*", vivendes =
+// "BUILDING:*"), UserAlert, ImportRun i el sistema de plans (PlanSetting).
+// Sense segona autenticació ni segon sistema de pagos, tal com exigeix el PRD.
+
+// Canal IN-APP de l'Observatori (PRD §7 «notificaciones dins la web»).
+// F4 farà que el cron /api/cron/alertes escrigui aquí exactament el MATEIX fet
+// detectat que avui només va per correu: una detecció → un correu + una
+// notificació, mai dobles (idempotencyKey ÚNIC, el mateix patró que EmailLog i
+// PriceAlertLog). payload = JSON en String redactat (mai tokens vius, RGPD),
+// per coherència amb PlanSetting.features / SavedComparison.entities.
+// kind segueix la convenció String amb valors fixos de la resta del schema:
+//   PRICE | TENSE | NORMATIVA | DADES | INFORME
+model UserNotification {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id])
+  entityKey      String // "MUNI:<code>" | "BUILDING:<id>" | "USER:<id>"
+  kind           String // PRICE | TENSE | NORMATIVA | DADES | INFORME
+  payload        String    @default("{}") // JSON {} — títol/detall traduit + dades
+  url            String? // enllaç intern ("#/panell?tab=..." | "/mapa?...")
+  idempotencyKey String    @unique
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// Informe mensual personalitzat per usuari (PRD §8; FASE 5 el generarà amb el
+// motor PDF i la identitat PreuReal existents). F2 crea la taula perquè el
+// resum del hub ja pugui citar «últim informe» i el histórico quedi conservat:
+// únic per usuari+període (regenerar un mes mai crea fileres dobles) i amb
+// l'estat SENSE_NOVETATS explícit (mai farciment inventat, regla del PRD).
+model MonthlyReport {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  period      String // "YYYY-MM" (UTC)
+  status      String // PENDING | OK | SENSE_NOVETATS
+  summaryJson String? // JSON amb les seccions A-F del PRD (resum estructurat)
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, period])
+  @@index([userId])
 }

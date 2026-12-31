@@ -109,6 +109,9 @@ export async function DELETE(req: Request) {
     db.subscription.deleteMany({ where: { userId: user.id } }),
     db.subscriptionUsage.deleteMany({ where: { userId: user.id } }), // v22
     db.priceReport.deleteMany({ where: { userId: user.id } }),
+    // Observatori (F2, D2): notificacions in-app i informes mensuals propis
+    db.userNotification.deleteMany({ where: { userId: user.id } }),
+    db.monthlyReport.deleteMany({ where: { userId: user.id } }),
     // pseudonimització d'ús històric (mètriques agregades sense PII)
     db.searchLog.updateMany({ where: { userId: user.id }, data: { userId: null } }),
     db.event.updateMany({ where: { userId: user.id }, data: { userId: null } }),

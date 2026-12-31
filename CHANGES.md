@@ -2,6 +2,76 @@
 
 Data: 2026-11-03 · Base: v0.5.0 (v9) + alineació d'arquitectura + Fase 1 completa
 
+## v87 · observatori PRO: FASE 2 (D1+D2 aprovades per Marc) — hub «Observatori» — 2027-01-01
+
+Marc aprova D1 (Opció A: pestanya hub al panell actual, consolidació aditiva)
+i D2 (dues taules noves, cap taula existent tocada) → FASE 2 del pla de
+l'informe F1 executada íntegrament:
+
+- **Migració 20261231193430 (D2, 100% additiva)**: taules `UserNotification`
+  (canal in-app: idempotencyKey ÚNIC —mateix patró que EmailLog/
+  PriceAlertLog—, payload JSON-redactat, index userId+createdAt) i
+  `MonthlyReport` (únic per usuari+període «YYYY-MM», status inclou
+  SENSE_NOVETATS explícit). Cap DROP/ALTER sobre taules vives (el SQL es
+  reescriu a mà per treure el drift d'índexos vells que arrossegava
+  l'autogenerat). FKs RESTRICT com Favorite/PasskeyCredential. F4 escriurà
+  les notificacions; F5 generarà els informes; F2 les crea perquè el hub ja
+  citi «últim informe» sense inventar res.
+- **plans.ts**: 3 claus additives de features (`observatori` PRO-exclusiu
+  segons PRD §10, `obsZonesMax`/`obsVivendesMax` = 10/10 del PRD amb D3
+  PENDENT de confirmar) + `observatoriAccess()` pura (testable sense BD,
+  mateix patró que historialAccess) i `observatoriLimitsForPlan()` async.
+  L'admin les pot retocar via PlanSetting.features sense desplegar.
+  FREE/PREMIUM i tot el publicat INTACTES (red lines verificades als tests).
+  `/api/favorites` NO es toca fins a D3 (l'estrella del mapa segueix sent
+  Premium sense límit nou).
+- **3 rutes API noves** (`_impl` + dispatcher regenerat, 108 rutes):
+  GET `/api/observatori` (resum del hub: comptadors de Favorite MUNI/BUILDING,
+  UserAlert actives, notificacions no llegides —0 avui—, última importació de
+  mercat d'ImportRun, últim MonthlyReport); GET/DELETE
+  `/api/observatori/zones` (zones enriquides: preu+període+font+slug+tensió i
+  alertes actives per zona amb UN groupBy); GET/POST/PATCH/DELETE
+  `/api/observatori/vivendes` (CRUD sobre Favorite BUILDING: alta per
+  buildingId o refcat amb cerca prefix RC14 —la mateixa que lookup-refcat—,
+  upsert idempotent, límit obsVivendesMax al servidor, àlies = PATCH de
+  Favorite.label). Si la parcel·la existeix a l'ICGC però l'edifici no és al
+  RTT cachejat: 404 honest amb coordenades, MAI cap Building inventat.
+  Gating complet: requireVerifiedUser + features.observatori (403
+  PLAN_REQUIRED plan PRO), rate limit i where userId a tot arreu (PRD §12).
+- **PanelView.tsx**: pestanya «Observatori» (Telescope, candau per a no-Pro,
+  deep-link saneejat ?tab=observatori) amb resum superior (4 KPI + límit
+  X/10 + última dada real + nota de l'estat de l'informe mensual), «Les meves
+  zones vigilades» (targetes amb preu, badge tensionada, alertes i accions
+  Fitxa/Al mapa/Comparar/Alertes/Esborra; enllaç «Afegeix-ne des del mapa»
+  per no duplicar l'alta de zones) i «Vivendes i edificis vigilats» (alta per
+  refcat, àlies inline editable amb Enter/Esc, nota honesta que cap font
+  publica preu individual d'edifici). F3 hi afegirà variacions i mini-gràfics;
+  F4 el feed d'activitat. Data compacta 31/12/2026 al KPI (QA visual mòbil).
+- **RGPD**: `account DELETE` (eliminació de compte) esborra ara també
+  UserNotification i MonthlyReport dins la mateixa transacció (completar el
+  flux existent per a les taules noves, cap canvi de comportament).
+- **lib/observatori.ts** (nou, pur): normalizeRefcat (mateixa regexp que
+  lookup-refcat), normalizeAlias (1-120), monthlyPeriod (YYYY-MM UTC),
+  OBS_DATA_SOURCES (només mercat Incasòl/INE) i labels ca/es — una sola font
+  de veritat per API i UI.
+- **tests/observatori_f2.test.ts** (nou, sense BD): defaults Pro-exclusiu
+  sense tocar res publicat, overrides PlanSetting amb fallback defensiu,
+  validacions de refcat/àlies/període, fonts, i comprovació de schema +
+  dispatcher (les 3 rutes registrades). Afegit a la matriu de ci.yml (regla
+  v85.1). 9/9.
+- **QA navegador real** (scripts/qa_observatori_f2_browser.sh + setup
+  idempotent scripts/qa_observatori_f2_setup.ts, reproduïbles): 28 OK · 0
+  FALLOS — hub ca/es amb dades reals (BCN 1.134,6 €/mes tensionada + Manresa
+  584,7 €/mes 2025 + vivenda RC real de parcel·la ICGC 9921306DF2892B +
+  última dada de la importació en viu de 15.297 obs Incasòl), alta per refcat
+  (invàlida avisa, inexistent avisa sense inventar, upsert idempotent),
+  àlies PATCH, esborrat de zona amb recompte, PREMIUM → teaser blocat + API
+  403 PLAN_REQUIRED real, mòbil 390px sense overflow, 0 errors de consola.
+  Verificació visual VLM: escriptori APROVAT, mòbil PASS.
+- Menú superior, plans publicats, preus Stripe, auth, esquema existent,
+  dependències i la resta de pestanyes del panell: INTACTES. Gates: tsc 0 ·
+  eslint 0 · check_repo ✓ · build ✓ · 9/9 tests.
+
 ## treball · observatori PRO: informe de fase 1 (diagnòstic + pla, pendent de vistiplau) — 2027-01-01
 
 Encàrrec nou «Observatorio Personal del Alquiler» (PRD de 15 seccions). FASE 1
