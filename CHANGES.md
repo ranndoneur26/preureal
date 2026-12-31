@@ -2,6 +2,27 @@
 
 Data: 2026-11-03 · Base: v0.5.0 (v9) + alineació d'arquitectura + Fase 1 completa
 
+## treball · observatori PRO: informe de fase 1 (diagnòstic + pla, pendent de vistiplau) — 2027-01-01
+
+Encàrrec nou «Observatorio Personal del Alquiler» (PRD de 15 seccions). FASE 1
+(anàlisi) completada SENSE tocar cap codi de l'app: auditoria completa del
+repositori v86 (316e5e8) — 31 models Prisma, ~90 endpoints sota el dispatcher
+catch-all autogenerat, plans amb límits configurables des de BD (PlanSetting),
+Stripe complet, favorits (MUNI/BUILDING), UserAlert PRICE/TENSE/NORMATIVA amb
+cron diari idempotent, resum mensual de preferits per correu (opt-in),
+informes PDF 8 pàgines amb quota, comparador amb SavedComparison, mail amb
+outbox+Resend (pendent RESEND_API_KEY del propietari) i dogc_watch.py preparat
+però fora de l'app; producció en manteniment amb API viva. Informe entregat
+(download/Informe_observatori_diagnostic_pla.docx + .pdf, 15 pàgines): mapa
+PRD↔codi (quina peça existeix/què falta), proposta Opció A (consolidació
+aditiva: pestanya hub «Observatori» al panell + 2 taules noves
+UserNotification i MonthlyReport + APIs /api/observatori/* seguint el patró
+_impl + cron mensual), pla per fases F2-F6 i 6 decisions pendents (D1 enfoque,
+D2 migració, D3 límits 10/10/5, D4 Resend, D5 DOGC, D6 pla Vercel/crons).
+Generador: scripts/informe_observatori_docx.cjs (receta R1+DS-1). Gates: tsc
+0 · eslint 0 · postcheck 0 errors · verificació visual de portada i taules ok.
+Cap canvi de menú/plans/auth/esquema/dependències en aquesta fase.
+
 ## v86 · fase 4 «Eines del llogater» executada (Opció A, vistiplau de Marc) — 2026-12-31
 
 Gràfic d'evolució del flux de contractes amb fiança a la fitxa del mapa
