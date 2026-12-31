@@ -58,32 +58,64 @@ async function main() {
     fonts[f] = (fonts[f] ?? 0) + 1;
   }
 
-  // flujo de contractes (RentalShareObservation)
+  // % de lloguer (RentalShareObservation): l'any ve de incasolPeriod ("2025",
+  // "2026-T1"...) o del component D:<any> de referenceKey; "C2021" = cens.
   const flujo = await db.rentalShareObservation.findMany({
-    select: { geoCode: true, period: true },
+    select: { municipalityCode: true, referenceKey: true, incasolPeriod: true, rentalPercentage: true },
   });
+  const anyDe = (o: { referenceKey: string; incasolPeriod: string | null }): string | null => {
+    const m = /(\d{4})/.exec(o.incasolPeriod ?? "") ?? /D:(\d{4})/.exec(o.referenceKey);
+    return m ? m[1] : null;
+  };
   const muniFlujo = new Map<string, Set<string>>();
+  const muniFlujoPct = new Map<string, Set<string>>();
   for (const o of flujo) {
-    if (!/^\d{4}$/.test(o.period)) continue;
-    const s = muniFlujo.get(o.geoCode) ?? new Set<string>();
-    s.add(o.period);
-    muniFlujo.set(o.geoCode, s);
+    const any = anyDe(o);
+    if (!any) continue;
+    const s = muniFlujo.get(o.municipalityCode) ?? new Set<string>();
+    s.add(any);
+    muniFlujo.set(o.municipalityCode, s);
+    if (o.rentalPercentage != null) {
+      const sp = muniFlujoPct.get(o.municipalityCode) ?? new Set<string>();
+      sp.add(any);
+      muniFlujoPct.set(o.municipalityCode, sp);
+    }
   }
   const ambFlujoSerie = [...muniFlujo.values()].filter((s) => s.size >= 2).length;
-  const anysFlujo = [...new Set(flujo.map((f) => f.period).filter((p) => /^\d{4}$/.test(p)))].sort();
+  const ambFlujoPctSerie = [...muniFlujoPct.values()].filter((s) => s.size >= 2).length;
+  const anysFlujo = [...new Set([...muniFlujo.values()].flatMap((s) => [...s]))].sort();
 
-  // població (StatObservation POB_TOTAL muni)
-  const pob = await db.statObservation.findMany({
-    where: { variable: "POB_TOTAL", geoLevel: "MUNI" },
-    select: { geoCode: true, period: true },
+  // inventari StatObservation per variable+geoLevel (el model real de les
+  // sèries: INCASOL_CONTRACTES_PERIODE, POB_TOTAL, IPVA, renda...)
+  const stats = await db.statObservation.findMany({
+    select: { variable: true, geoLevel: true, geoCode: true, period: true, value: true },
   });
-  const muniPob = new Map<string, Set<string>>();
-  for (const o of pob) {
-    const s = muniPob.get(o.geoCode) ?? new Set<string>();
+  const statClau = new Map<string, Map<string, Set<string>>>(); // clau -> geoCode -> períodes
+  const statAmbValor = new Map<string, number>();
+  for (const o of stats) {
+    const clau = `${o.variable}|${o.geoLevel}`;
+    const munis = statClau.get(clau) ?? new Map<string, Set<string>>();
+    const s = munis.get(o.geoCode) ?? new Set<string>();
     s.add(o.period);
-    muniPob.set(o.geoCode, s);
+    munis.set(o.geoCode, s);
+    statClau.set(clau, munis);
+    if (o.value != null) statAmbValor.set(clau, (statAmbValor.get(clau) ?? 0) + 1);
   }
-  const ambPobSerie = [...muniPob.values()].filter((s) => s.size >= 2).length;
+  const statResum = [...statClau.entries()]
+    .map(([clau, munis]) => {
+      const [variable, geoLevel] = clau.split("|");
+      const longituts = [...munis.values()].map((s) => s.size).sort((a, b) => a - b);
+      return {
+        variable,
+        geoLevel,
+        municipis: munis.size,
+        observacions: longituts.reduce((a, b) => a + b, 0),
+        ambValor: statAmbValor.get(clau) ?? 0,
+        municipisAmbSerieDe2: longituts.filter((l) => l >= 2).length,
+        longMax: longituts[longituts.length - 1] ?? 0,
+      };
+    })
+    .sort((a, b) => b.observacions - a.observacions);
 
   console.log(JSON.stringify({
     totalMunicipis: total,
@@ -99,12 +131,14 @@ async function main() {
       ambSerieDe10AnysOMes: ambSerieLlarga,
       mitjanaAnys: (sumaLong / Math.max(1, ambHistoria.length)).toFixed(1),
     },
-    flujoContractes: {
+    percentatgeLloguer: {
       observacions: flujo.length,
       municipisAmbSerieDe2AnysOMes: ambFlujoSerie,
+      municipisAmbPctCalculatDe2AnysOMes: ambFlujoPctSerie,
+      municipisAmbPctCalculat: muniFlujoPct.size,
       anys: `${anysFlujo[0] ?? "—"} → ${anysFlujo[anysFlujo.length - 1] ?? "—"} (${anysFlujo.length} anys)`,
     },
-    poblacio: { municipisAmbSerieDe2AnysOMes: ambPobSerie },
+    statSeries: statResum,
     tensats: muns.filter((m) => m.isTense).length,
   }, null, 2));
 }

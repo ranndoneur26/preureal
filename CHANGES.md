@@ -2,6 +2,24 @@
 
 Data: 2026-11-03 · Base: v0.5.0 (v9) + alineació d'arquitectura + Fase 1 completa
 
+## v85.2 · fix informe fase 4 + informe entregat — 2026-12-31
+
+`scripts/informe_series_fase4.ts`: corregits els camps inexistents del model
+RentalShareObservation (geoCode/period → municipalityCode/referenceKey/incasolPeriod,
+segons prisma/schema.prisma l.607-636) que trencaven `npm run build` a la fase de
+typecheck; afegit inventari StatObservation per variable+geoLevel (el model real de
+les sèries: INCASOL_CONTRACTES_PERIODE etc.). L'informe s'ha executat contra la BD
+local reconstruïda avui des de zero (17 migracions + seed oficial 947 municipis +
+import viu Incasòl SODA: 15.297 obs, sèries 2007→2025) i contrastat amb la API
+pública de producció (ranking CENS_REF_ONLY, cap n=100). INFORME FASE 4 ENTREGAT
+a Marc (download/Informe_fase4_series_municipi.docx): cobertura de sèries, estat
+de fonts (Idescat censph/310/20419 respon HTTP 400 des d'avui: import censal i
+recàlcul % en ERROR; producció serveix dades anteriors), components reutilitzables
+(LineChart/BarChart/paleta/RentalSharePanel amb flujoSerie ja al client) i proposta
+d'una sola peça (Opció A: gràfic del flux dins RentalSharePanel, sense canvis
+d'API/esquema/dependències) PENDENT DE VISTIPLAU. Gates: tsc 0 · eslint 0 ·
+check_repo ✓ · npm run build ✓.
+
 ## v85 · fases 1-3 «Eines del llogater» completes + informe fase 4 — 2026-12-31
 
 Execució de les fases 1-3 de l'encàrrec «Eines del llogater» (auditori sobre
