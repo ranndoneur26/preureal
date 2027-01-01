@@ -2,7 +2,7 @@
  * v39 (Fase demografia) — Parsers PURS de les fonts IDESCAT.
  *
  *  - JSON-stat 2.0 (API Taules v2: api.idescat.cat/taules/v2/...) — Padró
- *    municipal d'habitants (pmh) i Cens de població i habitatges (censph).
+ *    municipal d'habitants (pmh) i Cens de població i habitatges (censh).
  *  - «El municipi en xifres» (api.idescat.cat/emex/v1/dades.json) — superfície
  *    i densitat oficials amb tripletta [municipi, comarca, Catalunya].
  *

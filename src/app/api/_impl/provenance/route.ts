@@ -105,7 +105,7 @@ const PROVENANCE = [
   {
     id: "idescat_pmh_demografia",
     nom: "Context demogràfic: població, edats, nacionalitat i llars",
-    font: "IDESCAT — Padró continu d'habitants (INE) i Censos de població i habitatges, via API Taules v2 (pmh/446/477, pmh/9548/10494, pmh/680/690, censph/7952/8018, censph/17317/20806)",
+    font: "IDESCAT — Padró continu d'habitants (INE) i Censos de població i habitatges, via API Taules v2 (pmh/446/477, pmh/9548/10494, pmh/680/690, censh/7952/8018, censh/17317/20806)",
     llicencia: "Llicència Oberta d'Ús d'Informació — Catalunya (IDESCAT); reutilització comercial permesa citant la font",
     unitat: "habitants, llars, % i persones/llar",
     ambit: "947 municipis + comarques + Catalunya (codis censals de 6 dígits)",

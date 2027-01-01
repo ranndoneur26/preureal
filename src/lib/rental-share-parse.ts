@@ -5,7 +5,7 @@
  * FUNCIONS PURES: cap BD ni fetch — testables amb bun test amb fixtures
  * reals descarregades de les fonts el 2026-11-15:
  *  - tests/fixtures/rental-share/idescat_cens2021_tenencia_mun.json
- *    (API Taules v2: api.idescat.cat/taules/v2/censph/310/20419/mun/data)
+ *    (API Taules v2: api.idescat.cat/taules/v2/censh/310/20419/mun/data)
  *  - tests/fixtures/rental-share/soda_flujo_municipi_sample.json
  *    (Socrata: analisi.transparenciacatalunya.cat/resource/qww9-bvhh.json)
  *
@@ -24,9 +24,9 @@
 
 import { jsonStatCells, type JsonStatDataset } from "@/lib/idescat-parse";
 
-// ── Cens 2021 (Idescat taules censph/310/20419) ──────────────────────────────
+// ── Cens 2021 (Idescat taules censh/310/20419) ──────────────────────────────
 
-export const CENS_TENENCIA_TAULA = "censph/310/20419";
+export const CENS_TENENCIA_TAULA = "censh/310/20419";
 export const CENS_YEAR_DEFAULT = "2021";
 
 export interface CensTenenciaRow {

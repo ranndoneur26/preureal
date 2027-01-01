@@ -5,7 +5,7 @@
  * Fonts (VERIFICADES el 2026-11-15 amb HTTP real; vegeu
  * docs/INDICADOR_ALQUILER_PARQUE.md i CATALOGO_FUENTES_DATOS.md):
  *  - Cens 2021 (viviendas principales per règim de tinença): Idescat API
- *    Taules v2 censph/310/20419 — 615 municipis + Catalunya. MUN = codi
+ *    Taules v2 censh/310/20419 — 615 municipis + Catalunya. MUN = codi
  *    censal 6 dígits == Municipality.code (comprovat 615/615 match).
  *  - Flux de fiances (REFERÈNCIA, mai numerador): Socrata qww9-bvhh
  *    «Preu mitjà del lloguer d'habitatges per municipi» — habitatges =
@@ -47,7 +47,7 @@ export const RS_CENS_SOURCE = {
   unit: "viviendas principales",
   periodicity: "CENSAL",
   methodology:
-    "Taula censph/310/20419 de l'API Taules (JSON-stat): viviendas principals per règim de tinença (PROPERTY / RENTAL / OTH / _U). Cobertura municipal: 615 de 947 municipis + Catalunya; els municipis petits resten a agrupacions censals (/ac). El Cens 2021 publica resultats arrodonits aleatòriament a múltiples de 3 (secret estadístic). Funció a PreuReal: referència censal oficial de contrast (mai numerador del % aproximat).",
+    "Taula censh/310/20419 de l'API Taules (JSON-stat): viviendas principals per règim de tinença (PROPERTY / RENTAL / OTH / _U). Cobertura municipal: 615 de 947 municipis + Catalunya; els municipis petits resten a agrupacions censals (/ac). El Cens 2021 publica resultats arrodonits aleatòriament a múltiples de 3 (secret estadístic). Funció a PreuReal: referència censal oficial de contrast (mai numerador del % aproximat).",
 };
 
 export const RS_FLUX_SOURCE = {

@@ -2,6 +2,46 @@
 
 Data: 2026-11-03 · Base: v0.5.0 (v9) + alineació d'arquitectura + Fase 1 completa
 
+## v90 · fix Idescat: censph retirat → censh (cens d'habitatges) — 2027-01-02
+
+Manteniment d'infraestructura de dades. Diagnòstic 2027-01-01 (verificat contra
+l'API real): Idescat ha retirat l'acrònim estadístic «censph» (Cens de població
+i habitatges) i l'ha separat en «censp» (població) i «censh» (habitatges); des
+de ~2026-12-31 totes les taules censals responien HTTP 400 «Identificador
+d'estadística incorrecte» (ja documentat a v85.2 com a error d'import censal).
+Els ids de NODE i TAULA NO han canviat, només l'acrònim: censh/310/20419 serveix
+EXACTAMENT la mateixa taula (verificat: 616 codis MUN idèntics, categories
+PROPERTY/RENTAL/OTH/_U/TOTAL idèntiques al parser, CONCEPT=MAIN_DWELL, YEAR
+2021, i Manresa 081136 amb els mateixos 8.793 lloguer / 31.029 total que la
+fixture descarregada el 2026-11-15 de l'època censph). La pàgina de citació
+pub/?id=censph ara fa 302 → pub/?id=censh. Les taules del padró (pmh/*) i emex
+NO estaven trencades: l'importador ja les crida amb parts MUN + _LAST_ i
+responen 200 (el 416 «Nombre màxim de dades superat» només apareix sense
+filtres, i mai les cridem així).
+
+- **Fix quirúrgic censph → censh** (23 ocurrències a 6 fitxers): constant
+  `CENS_TENENCIA_TAULA` i URL del DataSource a rental-share (import del cens
+  de tenència del % en lloguer), 5 fetchs + 7 metas `taula` a idescat-import
+  (llars totals censh/7952/8018 + indicadors censh/17317/20806 del cron de
+  demografia), URL de citació `pub/?id=censh` (200 en lloc del 302), texts de
+  metodologia/provenance i l'assert del test. Fixtures i scripts d'informes
+  històrics INTACTS (dades congelades de l'època; el parser no llegeix hrefs).
+- **QA en viu contra l'API real** (`scripts/qa_censh_fix.ts`, nou): censh/
+  310/20419 → 200 amb parseCensTenencia real → 616 files, Manresa idèntic a la
+  fixture; censh/7952/8018 i censh/17317/20806 amb parts MUN → 200; pmh/446/477,
+  pmh/9548/10494, pmh/680/690 amb la forma exacta de l'importador → 200.
+- Cap canvi d'esquema, rutes, dependències, menú ni plans. Els imports es
+  recuperaran sols a la pròxima passada dels crons (import censal del
+  rental-share i cron de demografia, idempotents amb finestra de substitució
+  per font/àmbit).
+
+Gates: prisma generate + tsc 0 · eslint 0 · check_repo ✓ · matriu 33/33
+fitxers 0 fail (rental_share 26/26 amb l'assert censh) · audit 1 moderate
+preexistent per sota del llindar high · next build ✓. (Nota d'entorn del
+sandbox: node_modules havia perdut el binari natiu @next/swc-linux-x64-gnu
+després del reciclatge; restaurat amb npm install --no-save --no-package-lock,
+lockfiles INTACTES.)
+
 ## v89 · observatori PRO: D5 — informe PDF mensual personalitzat — 2027-01-01
 
 D5 tal com la definia l'informe F1 (§6.5/F5): un informe per usuari i mes TANCAT

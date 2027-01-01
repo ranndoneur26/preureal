@@ -1,7 +1,7 @@
 /**
  * v41 — Tests de l'indicador «% estimat d'alquiler sobre el parc residencial».
  * Parsers PURS + calculadora amb fixtures REALS descarregades de les fonts
- * oficials el 2026-11-15 (Idescat Taules v2 censph/310/20419 i SODA
+ * oficials el 2026-11-15 (Idescat Taules v2 censh/310/20419 i SODA
  * analisi.transparenciacatalunya.cat qww9-bvhh). Sense BD ni xarxa.
  *
  * Regles d'encàrrec que queden cobertes:
@@ -24,9 +24,9 @@ import {
 import censFixture from "./fixtures/rental-share/idescat_cens2021_tenencia_mun.json";
 import fluxFixture from "./fixtures/rental-share/soda_flujo_municipi_sample.json";
 
-describe("rental-share — parser cens 2021 (Idescat censph/310/20419)", () => {
+describe("rental-share — parser cens 2021 (Idescat censh/310/20419)", () => {
   test("la taula d'encàrrec és la fixture descarregada", () => {
-    expect(CENS_TENENCIA_TAULA).toBe("censph/310/20419");
+    expect(CENS_TENENCIA_TAULA).toBe("censh/310/20419");
     const any = (censFixture as { dimension?: Record<string, { category?: { index: unknown } }> }).dimension?.YEAR?.category?.index;
     expect(JSON.stringify(any)).toContain("2021");
   });

@@ -9,8 +9,8 @@
  *  - IDESCAT_NAC        Taules v2 pmh/680/690 — nacionalitat (continents):
  *                       espanyola + estrangera (= total − espanyola, derivació
  *                       documentada de categories oficials de la mateixa taula).
- *  - IDESCAT_CENS_LLARS Taules v2 censph/7952/8018 (llars totals, censos
- *                       1991–2021) + censph/17317/20806 (indicadors de llars 2021).
+ *  - IDESCAT_CENS_LLARS Taules v2 censh/7952/8018 (llars totals, censos
+ *                       1991–2021) + censh/17317/20806 (indicadors de llars 2021).
  *  - IDESCAT_EMEX       «El municipi en xifres» (emex/v1/dades.json per municipi):
  *                       superfície, densitat i grans grups d'edat vigents amb
  *                       tripletta [muni, comarca, Catalunya]. Primer arranc:
@@ -81,12 +81,12 @@ const CENS_LLARS_SOURCE = {
   code: "IDESCAT_CENS_LLARS",
   name: "Llars (Censos de població i habitatges)",
   institution: "IDESCAT (Institut d'Estadística de Catalunya), a partir del cens de l'INE",
-  url: "https://www.idescat.cat/pub/?id=censph",
+  url: "https://www.idescat.cat/pub/?id=censh",
   license: "Llicència Oberta d'Ús d'Informació — Catalunya (IDESCAT)",
   unit: "llars i % (segons variable)",
   periodicity: "CENSAL",
   methodology:
-    "Llars totals per cens (1991, 1996, 2001, 2011, 2021; API Taules censph/7952/8018) i indicadors de llars del cens 2021 (censph/17317/20806): grandària mitjana i proporcions per grandària.",
+    "Llars totals per cens (1991, 1996, 2001, 2011, 2021; API Taules censh/7952/8018) i indicadors de llars del cens 2021 (censh/17317/20806): grandària mitjana i proporcions per grandària.",
 };
 
 const EMEX_SOURCE = {
@@ -722,7 +722,7 @@ export async function importIdescatNac(
   }
 }
 
-// ── CENS_LLARS (censph) ──────────────────────────────────────────────────────
+// ── CENS_LLARS (censh) ──────────────────────────────────────────────────────
 
 const LLARS_IND_VARS: Record<string, string> = {
   AVG_HOU_SIZE: "LLARS_MIDA_MITJANA",
@@ -760,7 +760,7 @@ export async function importIdescatCensLlars(
 
     // 1) llars totals per cens (1991–2021)
     for (const part of chunk(chunkCodes, CENS_CHUNK)) {
-      const ds = await fetchTaules(`/censph/7952/8018/mun/data?MUN=${part.join(",")}`);
+      const ds = await fetchTaules(`/censh/7952/8018/mun/data?MUN=${part.join(",")}`);
       for (const cell of jsonStatCells(ds)) {
         if (cell.value == null) continue;
         const geo = cell.dims.MUN;
@@ -778,13 +778,13 @@ export async function importIdescatCensLlars(
           period: cell.dims.YEAR,
           value: cell.value,
           unit: "llars",
-          meta: JSON.stringify({ taula: "censph/7952/8018" }),
+          meta: JSON.stringify({ taula: "censh/7952/8018" }),
         });
       }
     }
     if (isComcat || scope == null) {
     // Catalunya (TOTAL) + comarques
-    const dsCat = await fetchTaules("/censph/7952/8018/mun/data?MUN=TOTAL");
+    const dsCat = await fetchTaules("/censh/7952/8018/mun/data?MUN=TOTAL");
     for (const cell of jsonStatCells(dsCat)) {
       if (cell.value == null) continue;
       rows.push({
@@ -795,10 +795,10 @@ export async function importIdescatCensLlars(
         period: cell.dims.YEAR,
         value: cell.value,
         unit: "llars",
-        meta: JSON.stringify({ taula: "censph/7952/8018" }),
+        meta: JSON.stringify({ taula: "censh/7952/8018" }),
       });
     }
-    const dsCom = await fetchTaules("/censph/7952/8018/com");
+    const dsCom = await fetchTaules("/censh/7952/8018/com");
     for (const cell of jsonStatCells(dsCom)) {
       if (cell.value == null) continue;
       const com = cell.dims.COM;
@@ -811,14 +811,14 @@ export async function importIdescatCensLlars(
         period: cell.dims.YEAR,
         value: cell.value,
         unit: "llars",
-        meta: JSON.stringify({ taula: "censph/7952/8018/com" }),
+        meta: JSON.stringify({ taula: "censh/7952/8018/com" }),
       });
     }
 
     }
     // 2) indicadors de llars (cens 2021): mida mitjana + proporcions per grandària
     for (const part of chunk(chunkCodes, CENS_CHUNK)) {
-      const ds = await fetchTaules(`/censph/17317/20806/mun/data?MUN=${part.join(",")}`);
+      const ds = await fetchTaules(`/censh/17317/20806/mun/data?MUN=${part.join(",")}`);
       for (const cell of jsonStatCells(ds)) {
         if (cell.value == null) continue;
         const geo = cell.dims.MUN;
@@ -838,7 +838,7 @@ export async function importIdescatCensLlars(
           period: cell.dims.YEAR,
           value: cell.value,
           unit: variable.endsWith("_PCT") ? "%" : "persones/llar",
-          meta: JSON.stringify({ taula: "censph/17317/20806", concept: cell.dims.CONCEPT }),
+          meta: JSON.stringify({ taula: "censh/17317/20806", concept: cell.dims.CONCEPT }),
         });
       }
     }
