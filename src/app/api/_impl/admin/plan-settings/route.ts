@@ -15,7 +15,9 @@ export async function GET() {
   return NextResponse.json({ settings });
 }
 
-/** PUT /api/admin/plan-settings — actualitza límits/preus (Fase 5). */
+/** PUT /api/admin/plan-settings — actualitza límits/preus (Fase 5).
+ *  v91: dos plans (FREE | PRO). La fila PREMIUM de PlanSetting queda
+ *  ARXIVADA si existia: no s'edita ni s'esborra (registre històric). */
 export async function PUT(req: Request) {
   let admin;
   try {
@@ -30,7 +32,7 @@ export async function PUT(req: Request) {
   }
 
   const before = await getPlanSettings();
-  for (const planId of ["FREE", "PREMIUM", "PRO"] as const) {
+  for (const planId of ["FREE", "PRO"] as const) {
     const u = updates[planId];
     if (!u) continue;
     const quota = parseInt(String(u.quotaMonth), 10);

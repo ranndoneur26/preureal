@@ -2,7 +2,6 @@ import { randomUUID } from "crypto";
 import type Stripe from "stripe";
 import { db } from "@/lib/db";
 import type { PlanId } from "@/lib/plans";
-
 /**
  * v22 — Fase 1 de subscripcions (encàrrec user_subscriptions / subscription_usage).
  *
@@ -23,10 +22,59 @@ import type { PlanId } from "@/lib/plans";
  * `demo: true` i clarament separat).
  */
 
-export type PlanType = "free" | "premium" | "pro_agents";
+export type PlanType = "free" | "pro_agents";
 
-/** v31: única fuente (plans.ts la importa — antes había 2 copias que podían divergir). */
-export const PLAN_RANK: Record<PlanId, number> = { FREE: 0, PREMIUM: 1, PRO: 2 };
+/** v31: única fuente (plans.ts la importa — antes había 2 copias que podían divergir).
+ *  v91: dos valores — Premium desaparece como categoría (unificación). */
+export const PLAN_RANK: Record<PlanId, number> = { FREE: 0, PRO: 1 };
+
+// ── v91 · PREUS DE LLISTA DE PRO AGENTS (prompt maestro, aprobado) ────────────
+// Modalidad mensual nueva 29,90 € + IVA y anual 299 € + IVA. Constantes de
+// LISTA: sirven para MOSTRAR el precio de la tarificación cuando el price ID
+// nuevo ya está configurado (así la página nunca enseña un importe distinto
+// del que se cobra). El importe de los RECIBOS siempre sale del cobro real de
+// Stripe (formatEurFromCents), y el de los suscriptores existentes de su price
+// propio (24,99 de fidelidad) — estas constantes no tocan nada de eso.
+export const PRO_AGENTS_LIST_MONTHLY_EUR = 29.9;
+export const PRO_AGENTS_LIST_ANNUAL_EUR = 299;
+
+/** Importes CONOCIDOS de los price IDs históricos y nuevos (para el MRR de
+ *  admin, calculado por suscripción — R5 de la auditoría: nunca sobreestimar
+ *  a los suscriptores de 24,99 usando el precio de lista nuevo). PURA. */
+const KNOWN_PRICE_EUR: Record<string, number> = {
+  // 8,99 · Premium histórico (deja de ofrecerse; el price NO se borra en Stripe)
+  STRIPE_PREMIUM_PRICE_ID: 8.99,
+  // 24,99 · Pro actual (suscriptores de fidelidad: SIN CAMBIO de precio)
+  STRIPE_PRO_AGENTS_PRICE_ID: 24.99,
+  // 29,90 mensual nuevo (Pro Agents)
+  STRIPE_PRO_AGENTS_MONTHLY_PRICE_ID: PRO_AGENTS_LIST_MONTHLY_EUR,
+  // 299 anual nuevo (Pro Agents)
+  STRIPE_PRO_AGENTS_ANNUAL_PRICE_ID: PRO_AGENTS_LIST_ANNUAL_EUR,
+};
+
+/** MRR mensual equivalente de una suscripción a partir de su price ID e
+ *  intervalo. fallbackMonthlyEur = precio de lista vigente del plan (para
+ *  price IDs desconocidos, p. ej. ADMIN_GRANT o legacies nunca usados en
+ *  producción). Anual → /12. PURA y testable. */
+export function subscriptionMrrEur(
+  stripePriceId: string | null | undefined,
+  billingInterval: string | null | undefined,
+  fallbackMonthlyEur: number,
+  env: NodeJS.ProcessEnv = process.env
+): number {
+  let monthly: number;
+  if (stripePriceId) {
+    let known: number | null = null;
+    for (const [envName, eur] of Object.entries(KNOWN_PRICE_EUR)) {
+      const id = env[envName as keyof typeof env] as string | undefined;
+      if (id && id === stripePriceId) { known = eur; break; }
+    }
+    monthly = known ?? fallbackMonthlyEur;
+  } else {
+    monthly = fallbackMonthlyEur;
+  }
+  return billingInterval === "year" ? +(monthly / 12).toFixed(2) : +monthly.toFixed(2);
+}
 
 /**
  * v23 — Estats que mantenen el pla mentre són vigents.
@@ -54,19 +102,57 @@ export function isUniqueViolation(e: unknown): boolean {
 }
 
 /**
- * v23 — Dedueix el pla (PREMIUM|PRO) a partir del price ID de Stripe.
- * Font de veritat per als canvis de pla fets des del Portal de Client de
- * Stripe (allí no hi ha metadata.userId/plan: l'únic senyal és el preu).
+ * v23 → v91 — Dedueix el pla a partir del price ID de Stripe.
+ * Font de veritat per als canvis fets des del Portal de Client de Stripe
+ * (allí no hi ha metadata.userId/plan: l'únic senyal és el preu).
+ *
+ * UNIFICACIÓ: TOTS els price IDs coneguts (històrics i nous) deriven PRO:
+ *  - STRIPE_PRO_AGENTS_MONTHLY_PRICE_ID (29,90 nou) i STRIPE_PRO_AGENTS_ANNUAL_PRICE_ID
+ *    (299 nou) — modalitats de Pro Agents;
+ *  - STRIPE_PRO_AGENTS_PRICE_ID (24,99 actual) i STRIPE_PRICE_PRO (legacy) —
+ *    suscriptores Pro de siempre, precio de fidelidad SIN CAMBIO;
+ *  - STRIPE_PREMIUM_PRICE_ID (8,99) i STRIPE_PRICE_PREMIUM (legacy) —
+ *    Premium históric: la renovación de un migrado NUNCA lo degrada a FREE
+ *    (riesgo R3 de la auditoría, mitigado aquí y con tests por price).
  */
 export function planFromPriceId(
   priceId: string | null | undefined,
   env: NodeJS.ProcessEnv = process.env
-): "PREMIUM" | "PRO" | null {
+): "PRO" | null {
   if (!priceId) return null;
-  const premium = [env.STRIPE_PREMIUM_PRICE_ID, env.STRIPE_PRICE_PREMIUM].filter(Boolean);
-  const pro = [env.STRIPE_PRO_AGENTS_PRICE_ID, env.STRIPE_PRICE_PRO].filter(Boolean);
-  if (premium.includes(priceId)) return "PREMIUM";
-  if (pro.includes(priceId)) return "PRO";
+  const all = [
+    env.STRIPE_PRO_AGENTS_MONTHLY_PRICE_ID,
+    env.STRIPE_PRO_AGENTS_ANNUAL_PRICE_ID,
+    env.STRIPE_PRO_AGENTS_PRICE_ID,
+    env.STRIPE_PRICE_PRO,
+    env.STRIPE_PREMIUM_PRICE_ID,
+    env.STRIPE_PRICE_PREMIUM,
+  ].filter(Boolean) as string[];
+  return all.includes(priceId) ? "PRO" : null;
+}
+
+/** v91 — Price ID de checkout segons la MODALITAT de Pro Agents.
+ *  month: el nou si està configurat; si no, el vigent (24,99, price de
+ *  fidelitat dels suscriptores actuals) — així el checkout funciona a
+ *  producció ABANS que el propietari creï els preus nous, i puja sol al
+ *  nou price quan aparegui la variable d'entorn.
+ *  year: NOMÉS el nou (no hi ha fallback: l'anual no existia abans).
+ *  PURA i testable (injecta l'env). */
+export function checkoutPriceForInterval(
+  interval: "month" | "year",
+  env: NodeJS.ProcessEnv = process.env
+): { priceId: string; source: "NEW" | "CURRENT" } | null {
+  if (interval === "year") {
+    return env.STRIPE_PRO_AGENTS_ANNUAL_PRICE_ID
+      ? { priceId: env.STRIPE_PRO_AGENTS_ANNUAL_PRICE_ID as string, source: "NEW" }
+      : null;
+  }
+  if (env.STRIPE_PRO_AGENTS_MONTHLY_PRICE_ID) {
+    return { priceId: env.STRIPE_PRO_AGENTS_MONTHLY_PRICE_ID as string, source: "NEW" };
+  }
+  if (env.STRIPE_PRO_AGENTS_PRICE_ID || env.STRIPE_PRICE_PRO) {
+    return { priceId: (env.STRIPE_PRO_AGENTS_PRICE_ID || env.STRIPE_PRICE_PRO) as string, source: "CURRENT" };
+  }
   return null;
 }
 
@@ -88,28 +174,42 @@ export const USAGE_TYPES = {
 } as const;
 export type UsageType = (typeof USAGE_TYPES)[keyof typeof USAGE_TYPES];
 
+/** v91 (P2 de l'auditoria) — clau de quota d'informes PDF PER ENTITAT:
+ *  `PDF_REPORT:municipi:080193` / `PDF_REPORT:edifici:<id>`. La quota mensual
+ *  compta INFORMES DISTINTS (una fila = una entitat), i les descàrregues
+ *  repetides de la mateixa entitat només incrementen el comptador d'aquella
+ *  fila (mai consumeixen quota nova). La fila antiga «PDF_REPORT» (comptador
+ *  global de l'era v34) es preserva i compta com a 1 informe del mes. PURA. */
+export function pdfUsageKey(kind: "municipi" | "edifici", code: string): string {
+  return `${USAGE_TYPES.PDF_REPORT}:${kind}:${String(code).slice(0, 64)}`;
+}
+
 /** Clau de mes UTC: "2026-11". */
 export function monthKey(d: Date = new Date()): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
 export function planIdToType(plan: PlanId): PlanType {
-  return plan === "PRO" ? "pro_agents" : plan === "PREMIUM" ? "premium" : "free";
+  return plan === "PRO" ? "pro_agents" : "free";
 }
 
-/** Tradueix el planType del encàrrec (free|premium|pro_agents) al PlanId intern. */
-export function typeToPlanId(t: string): "PREMIUM" | "PRO" | null {
+/** Tradueix el planType del encàrrec (free|pro_agents) al PlanId intern.
+ *  v91: «premium» es normalitza a PRO — transició documentada de la
+ *  unificació (cap client antic queda trencat, cap valor de dades antigues
+ *  deixa caure ningú a FREE). */
+export function typeToPlanId(t: string): "PRO" | null {
   const v = String(t || "").toLowerCase();
-  if (v === "premium") return "PREMIUM";
-  if (v === "pro_agents" || v === "pro") return "PRO";
+  if (v === "premium" || v === "pro_agents" || v === "pro") return "PRO";
   return null;
 }
 
 /**
  * Comptador d'ús mensual (upsert atòmic per la clau única userId+type+month).
+ * v91: el tipus accepta TAMBE les claus per entitat de PDF (pdfUsageKey) —
+ * la clau única fa que cada entitat tingui la seva fila i el seu comptador.
  * MAI llança: un fallo de telemetria no pot trencar mai l'acció de l'usuari.
  */
-export async function recordUsage(userId: string, type: UsageType, n: number = 1): Promise<number | null> {
+export async function recordUsage(userId: string, type: UsageType | string, n: number = 1): Promise<number | null> {
   try {
     const row = await db.subscriptionUsage.upsert({
       where: {
@@ -140,14 +240,17 @@ export function subscriptionLocalData(s: Stripe.Subscription) {
 }
 
 /** El pla més alt de les subscripcions vigents (defensiu; requireUser ja sincronitza).
- *  v23: "past_due" compta (gràcia de pagament; vegeu VIGENT_STATUSES). */
+ *  v23: "past_due" compta (gràcia de pagament; vegeu VIGENT_STATUSES).
+ *  v91: Subscription.plan és text d'auditoria — "PREMIUM" es llegeix com a
+ *  PRO (transició documentada de la unificació; les renovacions ja escriuen
+ *  PRO perquè planFromPriceId el deriva així). */
 export function highestVigentPlan(
   subs: Array<{ status: string; plan: string }>
 ): PlanId {
   let plan: PlanId = "FREE";
   for (const s of subs) {
     if (!(VIGENT_STATUSES as readonly string[]).includes(s.status)) continue;
-    const p = (s.plan === "PREMIUM" || s.plan === "PRO" ? s.plan : "FREE") as PlanId;
+    const p = s.plan === "PRO" || s.plan === "PREMIUM" ? "PRO" : "FREE";
     if (PLAN_RANK[p] > PLAN_RANK[plan]) plan = p;
   }
   return plan;
@@ -241,10 +344,10 @@ export interface SubscriptionState {
   planType: PlanType;
   subscriptionStatus: string;
   isFree: boolean;
-  isPremium: boolean;
   isProAgents: boolean;
-  hasPremiumAccess: boolean;
   hasProAgentsAccess: boolean;
+  /** v91 — modalitat de facturació de la subscripció vigent (month | year | null). */
+  billingInterval: "month" | "year" | null;
   currentPeriodStart: string | null;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
@@ -275,18 +378,21 @@ export async function getSubscriptionState(user: {
     }),
   ]);
 
-  const plan = (user.plan === "PREMIUM" || user.plan === "PRO" ? user.plan : "FREE") as PlanId;
+  const plan = (user.plan === "PRO" || user.plan === "PREMIUM" ? "PRO" : "FREE") as PlanId;
   const vigent =
     subs.find((s) => (VIGENT_STATUSES as readonly string[]).includes(s.status)) ?? null;
+  const interval =
+    vigent?.billingInterval === "year" || vigent?.billingInterval === "month"
+      ? vigent.billingInterval
+      : null;
 
   return {
     planType: planIdToType(plan),
     subscriptionStatus: vigent?.status ?? "free",
     isFree: plan === "FREE",
-    isPremium: plan === "PREMIUM",
     isProAgents: plan === "PRO",
-    hasPremiumAccess: PLAN_RANK[plan] >= PLAN_RANK.PREMIUM,
-    hasProAgentsAccess: PLAN_RANK[plan] >= PLAN_RANK.PRO,
+    hasProAgentsAccess: plan === "PRO",
+    billingInterval: interval,
     currentPeriodStart: vigent?.currentPeriodStart?.toISOString() ?? null,
     currentPeriodEnd: vigent?.currentPeriodEnd?.toISOString() ?? null,
     cancelAtPeriodEnd: vigent?.cancelAtPeriodEnd ?? false,

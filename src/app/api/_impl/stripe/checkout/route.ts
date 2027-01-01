@@ -2,13 +2,24 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { db } from "@/lib/db";
 import { requireVerifiedUser, isEmailNotVerifiedError } from "@/lib/auth";
-import { PLANS } from "@/lib/plans";
 import { rateLimit } from "@/lib/rate-limit";
 import { audit } from "@/lib/security";
 import { getSiteUrlOrigin } from "@/lib/site-url";
+import { checkoutPriceForInterval } from "@/lib/subscription";
 
 /**
- * POST /api/stripe/checkout { plan: "PREMIUM" | "PRO" }
+ * POST /api/stripe/checkout { plan: "PRO", interval: "month" | "year" }
+ *
+ * v91 (unificació): només es ven PRO — Pro Agents — amb MODALITAT mensual o
+ * anual. La modalitat tria el price ID amb checkoutPriceForInterval():
+ *  - month: el nou (STRIPE_PRO_AGENTS_MONTHLY_PRICE_ID, 29,90) si està
+ *    configurat; si no, el vigent (24,99) — així el checkout funciona a
+ *    producció abans que el propietari creï els preus nous i puja sol.
+ *  - year: NOMÉS el nou (STRIPE_PRO_AGENTS_ANNUAL_PRICE_ID, 299); si no hi
+ *    és, 503 PRICE_NOT_CONFIGURED (l'anual mai s'ha ofert abans).
+ *  "PREMIUM" com a target s'accepta i es NORMALITZA a PRO (clients antics o
+ *  sessions obertes de l'era de 3 plans: cap carreró sense sortida, cap doble
+ *  cobrament; l'event queda registrat per auditar la transició).
  *
  * REGLA DE NEGOCIO: no se activa NINGÚN cobro real hasta que el propietario
  * conecte y autorice su cuenta de Stripe (variables STRIPE_* en .env).
@@ -33,18 +44,26 @@ export async function POST(req: Request) {
   if (!rl.ok) return NextResponse.json({ error: "TOO_MANY" }, { status: 429 });
 
   const body = await req.json().catch(() => null);
-  const planId = String(body?.plan || "");
-  if (planId !== "PREMIUM" && planId !== "PRO") {
-    return NextResponse.json({ error: "BAD_PLAN" }, { status: 400 });
+  let planId = String(body?.plan || "");
+  // v91: normalització documentada de la transició (mai un 400 a un client antic)
+  if (planId === "PREMIUM") {
+    await db.event
+      .create({ data: { type: "CHECKOUT_PREMIUM_NORMALIZED", userId: user.id, meta: JSON.stringify({ plan: planId, to: "PRO" }) } })
+      .catch(() => {});
+    planId = "PRO";
   }
-  const plan = PLANS[planId as "PREMIUM" | "PRO"];
+  if (planId !== "PRO") {
+    return NextResponse.json({ error: "BAD_PLAN", valid: ["PRO"] }, { status: 400 });
+  }
+  const interval = body?.interval === "year" ? "year" : "month";
 
   const secret = process.env.STRIPE_SECRET_KEY;
 
   // v23 — anti-cobros duplicados: si el usuario ya tiene una suscripción REAL
   // de Stripe activa, NO se permite un segundo checkout (dos suscripciones
-  // activas = doble cargo). El cambio de plan se hace desde el Portal de
-  // Cliente de Stripe (prorrateo correcto por Stripe). Las DEMO no bloquean.
+  // activas = doble cargo). El cambio de plan o de modalidad se hace desde el
+  // Panel (Facturación → cambio con prorrateo) o el Portal de Cliente de
+  // Stripe. Las DEMO no bloquean.
   if (secret) {
     const existing = await db.subscription.findFirst({
       where: {
@@ -62,7 +81,7 @@ export async function POST(req: Request) {
         {
           error: "ALREADY_SUBSCRIBED",
           message:
-            "Ya tienes una suscripción activa. Para cambiar de plan (Premium ⇄ Pro), gestiónalo desde el Portal de facturación de Stripe en tu panel: así Stripe aplica el prorrateo y nunca se te cobra dos veces.",
+            "Ya tienes una suscripción activa. Para cambiar de plan o de modalidad (mensual/anual), gestiónalo desde el Portal de facturación de Stripe en tu panel: así Stripe aplica el prorrateo y nunca se te cobra dos veces.",
         },
         { status: 409 }
       );
@@ -113,20 +132,22 @@ export async function POST(req: Request) {
   }
 
   // Stripe real (requiere precios creados en el panel de Stripe)
-  // v22: noms canònics del encàrrec (STRIPE_PREMIUM_PRICE_ID /
-  // STRIPE_PRO_AGENTS_PRICE_ID) amb retrocompatibilitat dels antics.
-  const priceId =
-    process.env[plan.stripePriceEnv!] ||
-    process.env[planId === "PRO" ? "STRIPE_PRICE_PRO" : "STRIPE_PRICE_PREMIUM"];
-  if (!priceId) {
+  // v91: price per MODALITAT (checkoutPriceForInterval fa el fallback al
+  // price vigent per al mensual; l'anual no té fallback).
+  const target = checkoutPriceForInterval(interval);
+  if (!target) {
     return NextResponse.json(
       {
         error: "PRICE_NOT_CONFIGURED",
-        message: `Falta ${plan.stripePriceEnv} en .env (créalo en el panel de Stripe como precio recurrente).`,
+        message:
+          interval === "year"
+            ? "Falta STRIPE_PRO_AGENTS_ANNUAL_PRICE_ID en .env (créalo en el panel de Stripe como precio recurrente anual)."
+            : "Falta STRIPE_PRO_AGENTS_MONTHLY_PRICE_ID (o STRIPE_PRO_AGENTS_PRICE_ID) en .env (créalo en el panel de Stripe como precio recurrente).",
       },
       { status: 503 }
     );
   }
+  const priceId = target.priceId;
   const stripe = new Stripe(secret);
 
   // v38.10: normalitza NEXT_PUBLIC_SITE_URL mal escrit (sense https://) —
@@ -140,8 +161,8 @@ export async function POST(req: Request) {
     // retorn només consulta l'estat real de la sessió (Fase 7)
     success_url: `${origin}/#/subscripcio/exit?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/#/subscripcio/cancelat`,
-    metadata: { userId: user.id, plan: planId },
+    metadata: { userId: user.id, plan: "PRO", interval },
   });
-  await db.event.create({ data: { type: "CHECKOUT_START", userId: user.id, meta: JSON.stringify({ plan: planId }) } }).catch(() => {});
+  await db.event.create({ data: { type: "CHECKOUT_START", userId: user.id, meta: JSON.stringify({ plan: "PRO", interval }) } }).catch(() => {});
   return NextResponse.json({ ok: true, mode: "STRIPE", url: cs.url });
 }

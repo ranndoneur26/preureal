@@ -1,15 +1,19 @@
 /**
- * v31 — Cambio de plan self-service: cálculo PURO de qué se gana/pierde.
+ * v31 → v91 — Cambio de plan self-service: cálculo PURO de qué se gana/pierde.
  *
  * Archivo 100% puro (sin db, sin fetch, sin React): lo importan el endpoint
  * /api/subscription/change (servidor) y PanelView (cliente) y trabajan sobre
  * la MISMA fuente (/api/plans = PlanSetting + PLANS), de modo que el aviso
  * que ve el usuario siempre describe exactamente lo que el backend aplica.
  *
+ * v91 (unificación): solo dos planes — Free y Pro Agents. El cambio de
+ * MODALIDAD (mensual ⇄ anual dentro de PRO) no gana ni pierde features y se
+ * describe en la propia vista de facturación (prorrateo de Stripe).
+ *
  * Convención de etiquetas: pares [ca, es] como planName() en plans.ts.
  */
 
-export type PlanIdLite = "FREE" | "PREMIUM" | "PRO";
+export type PlanIdLite = "FREE" | "PRO";
 
 export interface PlanShapeLite {
   quotaMonth: number; // -1 = ilimitadas
@@ -27,7 +31,13 @@ export type DiffKey =
   | "pdfEdifici"
   | "referenciaAmpliada"
   | "indicadorsTerritorials"
-  | "comparadorAvancat";
+  | "comparadorAvancat"
+  | "valoracio"
+  | "normativaCompleta"
+  | "alertes"
+  | "evolucioTemporal"
+  | "comparativaTerritorial"
+  | "observatori";
 
 /** Etiquetas [ca, es] de cada capacidad que puede cambiar entre planes. */
 export const DIFF_LABELS: Record<DiffKey, [string, string]> = {
@@ -55,6 +65,30 @@ export const DIFF_LABELS: Record<DiffKey, [string, string]> = {
   comparadorAvancat: [
     "Columnes avançades del comparador",
     "Columnas avanzadas del comparador",
+  ],
+  valoracio: [
+    "Valoració de renta (Valora) il·limitada",
+    "Valoración de renta (Valora) ilimitada",
+  ],
+  normativaCompleta: [
+    "Mòdul normatiu complet (IRAV, gran tenidor, SERPAVI)",
+    "Módulo normativo completo (IRAV, gran tenedor, SERPAVI)",
+  ],
+  alertes: [
+    "Alertes de preu i normativa amb notificacions",
+    "Alertas de precio y normativa con notificaciones",
+  ],
+  evolucioTemporal: [
+    "Evolució temporal del lloguer any a any",
+    "Evolución temporal del alquiler año a año",
+  ],
+  comparativaTerritorial: [
+    "Comparativa territorial (comarca/província)",
+    "Comparativa territorial (comarca/provincia)",
+  ],
+  observatori: [
+    "Observatori Personal del Lloguer (10 zones, 10 vivendes)",
+    "Observatorio Personal del Alquiler (10 zonas, 10 viviendas)",
   ],
 };
 

@@ -8,7 +8,7 @@ export interface AuthUser {
   email: string;
   name?: string | null;
   role: "USER" | "ADMIN";
-  plan: "FREE" | "PREMIUM" | "PRO";
+  plan: "FREE" | "PRO";
   locale?: string;
   alertsEnabled?: boolean; // v24: resum mensual de preferits (opt-in)
   emailVerified?: boolean;

@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/subscription";
-import { planName } from "@/lib/plans";
+import { planName, normalizePlan } from "@/lib/plans";
 import { maskEmail } from "@/lib/report-data";
 import { informeMail, mailProvider, deliverWithResend, MAX_TOTAL_ATTEMPTS } from "@/lib/mail";
 import { notifTitle, notificationIdempotencyKey } from "@/lib/observatori";
@@ -179,7 +179,7 @@ export async function assembleInforme(
   const prevSummary = parseInformeSummary(prevRow?.summaryJson ?? null);
   const anterior = prevSummary ? resumAnterior(prevSummary) : null;
 
-  const plan = (user.plan as "FREE" | "PREMIUM" | "PRO") || "FREE";
+  const plan = normalizePlan(user.plan);
   return buildInforme({
     periode,
     locale,

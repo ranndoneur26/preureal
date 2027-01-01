@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
-import { canConsult } from "@/lib/plans";
+import { canConsult, normalizePlan } from "@/lib/plans";
 
 export async function GET() {
   const user = await getAuthUser();
   if (!user) return NextResponse.json({ user: null });
 
-  const quota = await canConsult(user.id, (user.plan as "FREE" | "PREMIUM" | "PRO") || "FREE");
+  const quota = await canConsult(user.id, normalizePlan(user.plan));
   return NextResponse.json({
     user: {
       id: user.id,

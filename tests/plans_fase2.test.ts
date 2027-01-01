@@ -24,82 +24,105 @@ import { STRINGS } from "../src/lib/i18n";
 
 const readSrc = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
-describe("P1 — plans.ts: defaults FASE 2 alineats amb el publicat (aprovat)", () => {
-  test("Premium: Valora v2 il·limitat, historial il·limitat, 2 flags nous", () => {
-    const f = PLANS.PREMIUM.features;
-    expect(f.valoracionsMonth).toBe(-1); // Nou: Valora v2 il·limitat
-    expect(f.historialTtlDies).toBe(-1); // Nou: historial il·limitat
-    expect(f.historial).toBe(true);
-    expect(f.normativaCompleta).toBe(true); // Nou: mòdul normatiu complet
-    expect(f.alertes).toBe(true); // Nou: alertes de preu/normativa
-    expect(historialAccess(PLANS.PREMIUM.features)).toEqual({ full: true, ttlDies: -1 });
-  });
-
-  test("Premium: quota publicada de PDFs PRESERVADA (5/mes) + comparador 6", () => {
-    // red line 4: els límits publicats NO canvien
-    expect(PLANS.PREMIUM.features.pdfMonth).toBe(5);
-    expect(PLANS.PREMIUM.comparatorMax).toBe(6);
-    expect(PLANS.PREMIUM.quotaMonth).toBe(-1); // «Consultes il·limitades» publicat
-    expect(PLANS.PREMIUM.priceEur).toBe(8.99); // red line 1: 8,99 €/mes
-  });
-
-  test("Pro: hereda els flags nous («Tot el de Premium» publicat) i conserva els seus límits publicats", () => {
+describe("P1 — plans.ts v91: dos plans (Free + Pro Agents) alineats amb el publicat", () => {
+  test("v91: Premium ja no existeix com a pla — PRO hereta TOT el seu valor", () => {
+    expect(Object.keys(PLANS).sort()).toEqual(["FREE", "PRO"]);
     const f = PLANS.PRO.features;
-    expect(f.normativaCompleta).toBe(true);
-    expect(f.alertes).toBe(true);
-    expect(f.valoracionsMonth).toBe(-1); // mai un plan inferior per sobre
-    expect(f.pdfMonth).toBe(30); // publicat: 30 PDFs/mes
-    expect(f.exportCsv).toBe(true); // publicat: CSV per municipi
-    expect(f.historialTtlDies).toBe(-1);
-    expect(PLANS.PRO.priceEur).toBe(24.99); // red line 1: 24,99 €/mes
+    // l'antic valor de Premium, íntegre a Pro:
+    expect(f.valoracionsMonth).toBe(-1); // Valora v2 il·limitat
+    expect(f.historial).toBe(true);
+    expect(f.historialTtlDies).toBe(-1); // historial il·limitat
+    expect(f.normativaCompleta).toBe(true); // mòdul normatiu complet
+    expect(f.alertes).toBe(true); // alertes de preu/normativa
+    expect(f.referenciaAmpliada).toBe(true);
+    expect(f.indicadorsTerritorials).toBe(true);
+    expect(f.comparadorAvancat).toBe(true);
+    expect(f.evolucioTemporal).toBe(true);
+    expect(f.comparativaTerritorial).toBe(true);
+    expect(f.preferits).toBe(true);
+    expect(historialAccess(PLANS.PRO.features)).toEqual({ full: true, ttlDies: -1 });
   });
 
-  test("Gratuït INTACTE: ni Valora, ni normatiu complet, ni alertes (red line 4)", () => {
+  test("PRO (Pro Agents): límits publicats — 30 PDFs/mes, comparador 6, CSV, pdfEdifici REACTIVAT", () => {
+    const f = PLANS.PRO.features;
+    expect(f.pdfMonth).toBe(30); // publicat: 30 PDFs/mes
+    expect(f.pdfEdifici).toBe(true); // v91: reactivat per decisió de Marc
+    expect(f.exportCsv).toBe(true); // publicat: CSV
+    expect(f.comparacionsGuardades).toBe(true); // v91 P8: comparacions desades
+    expect(PLANS.PRO.comparatorMax).toBe(6);
+    expect(PLANS.PRO.quotaMonth).toBe(-1); // «Consultes il·limitades» publicat
+    expect(PLANS.PRO.priceEur).toBe(29.9); // v91: llista nova Pro Agents (la BD pot mantenir la vigent)
+    expect(PLANS.PRO.features.observatori).toBe(true); // 10/10/5 (D3)
+  });
+
+  test("Gratuït INTACTE (decisió de Marc v91: historial 7 dies): ni Valora, ni normatiu complet, ni alertes", () => {
     expect(PLANS.FREE.quotaMonth).toBe(3); // 3 consultes detallades/mes publicades
     const f = PLANS.FREE.features;
     expect(f.valoracionsMonth).toBe(0);
-    expect(f.historialTtlDies).toBe(7); // FASE 1 intacta
+    expect(f.historialTtlDies).toBe(7); // v91: es manté tal qual (Marc)
     expect(f.normativaCompleta).toBe(false);
     expect(f.alertes).toBe(false);
+    expect(f.comparacionsGuardades).toBe(false); // P8: desat només a Pro
     expect(PLANS.FREE.priceEur).toBe(0);
   });
 });
 
-describe("P2 — i18n: 4 bullets nous de Premium (ca/es simètrics, existents intactes)", () => {
-  const ca = STRINGS.ca.plans.premium.feats;
-  const es = STRINGS.es.plans.premium.feats;
+describe("P2 — i18n v91: card de Pro Agents (ca/es simètrics, valor de Premium integrat)", () => {
+  const ca = STRINGS.ca.plans.pro.feats;
+  const es = STRINGS.es.plans.pro.feats;
 
-  test("11 bullets a les dues llengües (7 publicats + 4 nous) i featsNou [7,8,9,10]", () => {
-    expect(ca.length).toBe(11);
-    expect(es.length).toBe(11);
-    expect([...STRINGS.ca.plans.premium.featsNou]).toEqual([7, 8, 9, 10]);
-    expect([...STRINGS.es.plans.premium.featsNou]).toEqual([7, 8, 9, 10]);
+  test("12 bullets a les dues llengües (Pro Agents publicat)", () => {
+    expect(ca.length).toBe(12);
+    expect(es.length).toBe(12);
   });
 
-  test("els 4 punts nous amb el contingut de l'encàrrec", () => {
-    expect(ca[7]).toBe("Valora v2 il·limitat: franja orientativa de renda per a habitatges concrets, sense quota mensual");
-    expect(ca[8]).toBe("Mòdul normatiu complet: índex de referència vigent, IRAV, gran tenedor i SERPAVI");
-    expect(ca[9]).toBe("Alertes de preu i normativa per municipi (fonts oficials, revisió diària)");
-    expect(ca[10]).toBe("Historial de consultes il·limitat");
-    expect(es[7]).toBe("Valora v2 ilimitado: franja orientativa de renta para viviendas concretas, sin cuota mensual");
-    expect(es[8]).toBe("Módulo normativo completo: índice de referencia vigente, IRAV, gran tenedor y SERPAVI");
-    expect(es[9]).toBe("Alertas de precio y normativa por municipio (fuentes oficiales, revisión diaria)");
-    expect(es[10]).toBe("Historial de consultas ilimitado");
+  test("l'antic valor de Premium hi és íntegre (unificació: res no es perd)", () => {
+    const joinCa = ca.join(" | ");
+    expect(joinCa).toContain("Banda de referència P25–P75 i posició del teu preu");
+    expect(joinCa).toContain("Indicadors oficials INE: IPVA, renda i esforç econòmic");
+    expect(joinCa).toContain("Valora v2 il·limitat");
+    expect(joinCa).toContain("Mòdul normatiu complet: índex de referència vigent, IRAV, gran tenedor i SERPAVI");
+    expect(joinCa).toContain("Alertes de preu i normativa per municipi");
+    expect(joinCa).toContain("Historial il·limitat");
+    const joinEs = es.join(" | ");
+    expect(joinEs).toContain("Banda de referencia P25–P75 y posición de tu precio");
+    expect(joinEs).toContain("Indicadores oficiales INE: IPVA, renta y esfuerzo económico");
+    expect(joinEs).toContain("Valora v2 ilimitado");
+    expect(joinEs).toContain("Módulo normativo completo: índice de referencia vigente, IRAV, gran tenedor y SERPAVI");
+    expect(joinEs).toContain("Alertas de precio y normativa por municipio");
+    expect(joinEs).toContain("Historial ilimitado");
   });
 
-  test("guardes lingüístiques: cero «vivenda» i cero arrel «estima» al català nou", () => {
-    for (const t of ca.slice(7)) {
+  test("l'exclusiu de Pro també hi és: CSV, 30 PDFs (municipi i edifici), observatori, comparacions desades", () => {
+    const joinCa = ca.join(" | ");
+    expect(joinCa).toContain("Exportació CSV");
+    expect(joinCa).toContain("30 informes PDF professionals al mes: municipi i edifici");
+    expect(joinCa).toContain("Observatori Personal");
+    expect(joinCa).toContain("comparacions desades");
+  });
+
+  test("guardes lingüístiques: cero «vivenda» i cero arrel «estima» al català publicat", () => {
+    for (const t of ca) {
       expect(t.toLowerCase()).not.toContain("vivenda");
       expect(t.toLowerCase()).not.toContain("estima");
     }
-    // l'espanyol conserva «viviendas» (v56: el renom ca/es només afecta el català)
-    expect(es[7]).toContain("viviendas");
   });
 
-  test("Pro sense cap canvi (6 bullets, cap featsNou) — mai substituïm res", () => {
-    expect(STRINGS.ca.plans.pro.feats.length).toBe(6);
-    expect(STRINGS.es.plans.pro.feats.length).toBe(6);
+  test("v91: cap clau «premium» a l'i18n (la card ha desaparegut, no s'amaga)", () => {
+    expect(Object.keys(STRINGS.ca.plans)).not.toContain("premium");
+    expect(Object.keys(STRINGS.es.plans)).not.toContain("premium");
     expect(Object.keys(STRINGS.ca.plans.pro)).not.toContain("featsNou");
+  });
+
+  test("modalitats i IVA presents (P7): mensual/anual, estalvi anual, nota +IVA", () => {
+    for (const loc of ["ca", "es"] as const) {
+      const p = (STRINGS as any)[loc].plans;
+      expect(p.modalitats.mensual).toBeTruthy();
+      expect(p.modalitats.anual).toBeTruthy();
+      expect(p.modalitats.anualEconomia).toBeTruthy();
+      expect(p.modalitats.canvi).toBeTruthy();
+      expect(p.ivaNote).toBeTruthy();
+    }
   });
 });
 
@@ -110,7 +133,8 @@ describe("P3 — /api/normativa/[code]: mòdul normatiu complet (Nou Premium)", 
     expect(route).toContain("requireVerifiedUser");
     expect(route).toContain("planAllows(plan, \"normativaCompleta\")");
     expect(route).toContain("PLAN_REQUIRED");
-    expect(route).toContain('plan: "PREMIUM"');
+    expect(route).toContain('plan: "PRO"'); // v91: el 403 diu el pla mínim PRO
+    expect(route).not.toContain('plan: "PREMIUM"');
   });
 
   test("fonts oficials citades amb període (principi de traceabilitat)", () => {
@@ -227,16 +251,27 @@ describe("P5 — migració 20261118130000 + model UserAlert", () => {
   });
 });
 
-describe("P6 — cablejament UI: badges «Nou», pestanyes i deep-link", () => {
+describe("P6 — cablejament UI v91: 2 targetes, modalitats i pestanyes", () => {
   const pricing = readSrc("../src/components/views/PricingView.tsx");
   const panel = readSrc("../src/components/views/PanelView.tsx");
 
-  test("PricingView: card Premium amb badge «Nou» + enllaç a la pestanya Alertes", () => {
-    expect(pricing).toContain("nouFeats={t.plans.premium.featsNou}");
-    expect(pricing).toContain('to: "/panell?tab=alertes"');
-    // la card Pro NO té badges (FASE 3, mai substituïm res)
-    const proCard = pricing.slice(pricing.indexOf("{/* PRO */}"), pricing.indexOf("ReportsShopSection"));
-    expect(proCard).not.toContain("nouFeats");
+  test("PricingView v91: dues targetes, selector mensual/anual, FAQ i +IVA (cap card Premium)", () => {
+    expect(pricing).toContain("md:grid-cols-2");
+    expect(pricing).not.toContain("t.plans.premium");
+    expect(pricing).not.toContain('checkout("PREMIUM")');
+    expect(pricing).toContain('plan: "PRO"');
+    expect(pricing).toContain("interval");
+    expect(pricing).toContain("t.plans.faq");
+    expect(pricing).toContain("ivaNote");
+    expect(pricing).toContain("modalitats");
+  });
+
+  test("PanelView v91: canvi de modalitat PRO_YEAR/PRO_MONTH amb prorrateig", () => {
+    expect(panel).toContain("PRO_YEAR");
+    expect(panel).toContain("PRO_MONTH");
+    expect(panel).toContain('changePlan("PRO", "year")');
+    expect(panel).toContain('changePlan("PRO", "month")');
+    expect(panel).toContain("billingInterval");
   });
 
   test("PanelView: pestanyes «Alertes» i «Normativa» amb candau per al Gratuït", () => {

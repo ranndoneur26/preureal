@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireVerifiedUser, isEmailNotVerifiedError } from "@/lib/auth";
-import { getPlanSettings, historialAccess, historialCutoff } from "@/lib/plans";
+import { getPlanSettings, historialAccess, historialCutoff, normalizePlan } from "@/lib/plans";
 
 /**
  * GET    /api/history — historial de consultes de l'usuari (Fase 9)
@@ -21,11 +21,11 @@ export async function GET(req: Request) {
     }
     return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   }
-  const plan = (user.plan as "FREE" | "PREMIUM" | "PRO") || "FREE";
+  const plan = normalizePlan(user.plan);
   const settings = await getPlanSettings();
   const access = historialAccess(settings[plan].features);
   if (!access.full && access.ttlDies === 0) {
-    return NextResponse.json({ error: "PLAN_REQUIRED", plan: "PREMIUM" }, { status: 403 });
+    return NextResponse.json({ error: "PLAN_REQUIRED", plan: "PRO" }, { status: 403 });
   }
   const limit = Math.min(parseInt(new URL(req.url).searchParams.get("limit") || "50", 10) || 50, 200);
   // FASE 1 — finestra TTL del Gratuït: només es serveixen les consultes dels

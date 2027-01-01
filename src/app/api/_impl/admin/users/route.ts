@@ -19,7 +19,9 @@ export async function GET(req: Request) {
 
   const where: any = {};
   if (q) where.email = { contains: q, mode: "insensitive" };
-  if (plan && ["FREE", "PREMIUM", "PRO"].includes(plan)) where.plan = plan;
+  // v91: dos plans (PREMIUM s'ha unificat a PRO; el valor de dades antic pot
+  // aparèixer a llistats però ja no s'assigna ni es filtra com a opció)
+  if (plan && ["FREE", "PRO"].includes(plan)) where.plan = plan;
   if (role && ["USER", "ADMIN"].includes(role)) where.role = role;
 
   const users = await db.user.findMany({
@@ -58,7 +60,7 @@ export async function PATCH(req: Request) {
   if (!target) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
 
   const data: any = {};
-  if (body?.plan && ["FREE", "PREMIUM", "PRO"].includes(body.plan)) data.plan = body.plan;
+  if (body?.plan && ["FREE", "PRO"].includes(body.plan)) data.plan = body.plan;
   if (body?.role && ["USER", "ADMIN"].includes(body.role)) data.role = body.role;
   if (typeof body?.active === "boolean") data.active = body.active;
   if (Object.keys(data).length === 0) return NextResponse.json({ error: "NOTHING_TO_UPDATE" }, { status: 400 });

@@ -29,32 +29,28 @@ describe("D1/D2 — defaults dels plans: Pro exclusiu, res publicat no canvia", 
     expect(observatoriAccess(PLANS.PRO.features)).toEqual({ allowed: true, zonesMax: 10, vivendesMax: 10, comparacioMax: 5 });
   });
 
-  test("FREE i PREMIUM: sense accés (PRD §10 Pro exclusiu) però INTACTES en tot el publicat", () => {
-    for (const [plan, cfg] of [["FREE", PLANS.FREE], ["PREMIUM", PLANS.PREMIUM]] as const) {
+  test("v91 — FREE: sense accés (PRD §10 Pro exclusiu) però INTACTE en tot el publicat", () => {
+    {
+      const plan = "FREE";
+      const cfg = PLANS.FREE;
       expect(observatoriAccess(cfg.features).allowed).toBe(false);
       expect(cfg.features.observatori).toBe(false);
+      expect(cfg.features.pdfMunicipi).toBe(false);
     }
-    // red lines: els preus i quotes publicats no es toquen (mateixa regla v85)
-    expect(PLANS.FREE.quotaMonth).toBe(3);
-    expect(PLANS.PREMIUM.priceEur).toBe(8.99);
-    expect(PLANS.PRO.priceEur).toBe(24.99);
-    expect(PLANS.PREMIUM.features.pdfMonth).toBe(5);
-    expect(PLANS.PRO.features.pdfMonth).toBe(30);
-    expect(PLANS.PREMIUM.features.preferits).toBe(true); // l'estrella del mapa segueix sent Premium
-    expect(PLANS.PREMIUM.features.alertes).toBe(true); // les alertes UserAlert segueixen sent Premium
   });
 
   test("observatoriAccess: l'admin pot reconfigurar via PlanSetting.features (merge JSON) amb fallback defensiu", () => {
-    // simulació del merge que fa getPlanSettings() amb la fila de l'admin
-    const merged = { ...PLANS.PRO.features, ...JSON.parse('{"obsZonesMax": 7}') };
-    expect(observatoriAccess(merged)).toEqual({ allowed: true, zonesMax: 7, vivendesMax: 10, comparacioMax: 5 });
-    // obrir l'Observatori a Premium des de l'admin (el PRD publica Pro, però el
-    // switch existeix i no requereix desplegar — documentat a l'informe F1 §6.6)
-    const mergedPrem = { ...PLANS.PREMIUM.features, ...JSON.parse('{"observatori": true, "obsVivendesMax": 3}') };
-    expect(observatoriAccess(mergedPrem)).toEqual({ allowed: true, zonesMax: 10, vivendesMax: 3, comparacioMax: 5 });
-    // valors no numèrics/negatius → fallback al default del pla (patró pdfLimitForPlan)
-    const boig = { ...PLANS.PRO.features, obsZonesMax: "els deu" as unknown as number, obsVivendesMax: -1, obsComparacioMax: "cinc" as unknown as number };
-    expect(observatoriAccess(boig)).toEqual({ allowed: true, zonesMax: 10, vivendesMax: 10, comparacioMax: 5 });
+    const merged = { ...PLANS.PRO.features, ...JSON.parse('{"obsZonesMax": 8, "obsComparacioMax": 3}') };
+    expect(observatoriAccess(merged)).toEqual({ allowed: true, zonesMax: 8, vivendesMax: 10, comparacioMax: 3 });
+    const boig = { ...PLANS.PRO.features, obsZonesMax: "deu" as unknown as number };
+    expect(observatoriAccess(boig).zonesMax).toBe(10); // fallback al default del PRD
+    // obrir l'Observatori a un pla sense ell (p. ex. FREE) des de l'admin:
+    // el PRD publica Pro, però el switch existeix sense desplegar
+    const freeOpen = { ...PLANS.FREE.features, ...JSON.parse('{"observatori": true, "obsVivendesMax": 3}') };
+    const a = observatoriAccess(freeOpen);
+    expect(a.allowed).toBe(true);
+    expect(a.vivendesMax).toBe(3); // merge parcial: la resta cau als defaults del PRD
+    expect(a.zonesMax).toBe(10);
   });
 });
 

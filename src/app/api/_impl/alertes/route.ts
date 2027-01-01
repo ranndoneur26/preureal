@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireVerifiedUser, isEmailNotVerifiedError } from "@/lib/auth";
-import { planAllows } from "@/lib/plans";
+import { planAllows, normalizePlan } from "@/lib/plans";
 import { rateLimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/security";
 
@@ -45,9 +45,9 @@ async function gate() {
     }
     return { err: NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 }) };
   }
-  const plan = (user.plan as "FREE" | "PREMIUM" | "PRO") || "FREE";
+  const plan = normalizePlan(user.plan);
   if (!(await planAllows(plan, "alertes"))) {
-    return { err: NextResponse.json({ error: "PLAN_REQUIRED", plan: "PREMIUM" }, { status: 403 }) };
+    return { err: NextResponse.json({ error: "PLAN_REQUIRED", plan: "PRO" }, { status: 403 }) };
   }
   return { user, plan };
 }

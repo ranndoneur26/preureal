@@ -7,9 +7,10 @@ import { COLOR_ESTAT, FONTS_PANEL } from "@/lib/datos-fuentes";
 
 interface Stats {
   users: number;
-  plans: { free: number; premium: number; pro: number };
+  plans: { free: number; pro: number; legacyPremium?: number };
   mrr: number;
   mrrPastDue?: number;
+  mrrByInterval?: { monthly: number; annual: number };
   demoMrr?: number;
   activeSubs?: number;
   funnel30: { signups: number; queries: number; paywalls: number; subscribes: number; teasers: number };
@@ -272,8 +273,16 @@ export default function AdminView() {
             <Card label="MRR real (Stripe)" value={`${stats.mrr.toFixed(2)} €`} />
             <Card label={ca ? "MRR en demora" : "MRR en mora"} value={`${(stats.mrrPastDue || 0).toFixed(2)} €`} />
             <Card label="MRR demo" value={`${(stats.demoMrr || 0).toFixed(2)} €`} />
-            <Card label="Premium" value={stats.plans.premium} />
-            <Card label="Pro" value={stats.plans.pro} />
+            {stats.plans.legacyPremium ? (
+              <Card label={ca ? "Premium pendent de migrar" : "Premium pendiente de migrar"} value={stats.plans.legacyPremium} />
+            ) : null}
+            <Card label="Pro Agents" value={stats.plans.pro} />
+            {stats.mrrByInterval && (
+              <Card
+                label={ca ? "MRR mensual / anual" : "MRR mensual / anual"}
+                value={`${stats.mrrByInterval.monthly.toFixed(2)} € / ${stats.mrrByInterval.annual.toFixed(2)} €`}
+              />
+            )}
             <Card label={ca ? "Subscripcions actives" : "Suscripciones activas"} value={stats.activeSubs ?? "—"} />
             <Card label={ca ? "Informes ciutadans" : "Informes ciudadanos"} value={stats.reports} />
           </div>
@@ -347,7 +356,8 @@ export default function AdminView() {
             <select value={userPlanFilter} onChange={(e) => setUserPlanFilter(e.target.value)} className="px-3 py-2 rounded-lg border border-line text-sm">
               <option value="">{ca ? "Tots els plans" : "Todos los planes"}</option>
               <option value="FREE">FREE</option>
-              <option value="PREMIUM">PREMIUM</option>
+              <option value="PRO">PRO</option>
+              <option value="FREE">FREE</option>
               <option value="PRO">PRO</option>
             </select>
           </div>
@@ -373,7 +383,6 @@ export default function AdminView() {
                     <td className="px-4 py-2.5">
                       <select value={u.plan} onChange={async (e) => patchUser(u.id, { plan: e.target.value })} className="border border-line rounded-md px-2 py-1 text-xs">
                         <option>FREE</option>
-                        <option>PREMIUM</option>
                         <option>PRO</option>
                       </select>
                     </td>
@@ -602,8 +611,13 @@ export default function AdminView() {
       {tab === "plans" && planSettings && (
         <div className="mt-6 bg-card rounded-2xl border border-line p-5">
           <h3 className="font-bold mb-3">{ca ? "Configuració dels plans (efectiva al servidor)" : "Configuración de los planes (efectiva en el servidor)"}</h3>
-          <div className="grid md:grid-cols-3 gap-4">
-            {(["FREE", "PREMIUM", "PRO"] as const).map((p) => (
+          <p className="mt-2 text-xs text-stone">
+            {ca
+              ? "v91: dos plans (Free + Pro Agents). La fila PREMIUM de la BD queda arxivada com a registre històric; si en queda cap usuari, surt a «Premium pendent de migrar» a Estadístiques."
+              : "v91: dos planes (Free + Pro Agents). La fila PREMIUM de la BD queda archivada como registro histórico; si queda algún usuario, aparece en «Premium pendiente de migrar» en Estadísticas."}
+          </p>
+          <div className="grid md:grid-cols-2 gap-4">
+            {(["FREE", "PRO"] as const).map((p) => (
               <div key={p} className="border border-sand2 rounded-xl p-4 space-y-2">
                 <div className="font-bold">{p}</div>
                 <div>
@@ -616,7 +630,7 @@ export default function AdminView() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-stone">{ca ? "Preu (€/mes)" : "Precio (€/mes)"}</label>
+                  <label className="text-xs text-stone">{ca ? "Preu de llista mensual (€)" : "Precio de lista mensual (€)"}</label>
                   <input
                     type="number"
                     step="0.01"

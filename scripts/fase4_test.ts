@@ -75,27 +75,26 @@ const freeJson = JSON.stringify(free);
 ok(!freeJson.includes("41208") && !freeJson.includes("23.08") && !freeJson.includes("123.6"), "FREE: cap xifra premium al payload (ni renta, ni esforç, ni índex IPVA)");
 ok(free.fontsUsed.length === 2, "FREE: fonts citades");
 
-const prem = gateIndicators(FULL, "PREMIUM", ALL_TRUE);
-ok(prem.teaser === null, "PREMIUM: sense teaser");
-ok(prem.bandaCompleta?.p25 === 700 && prem.bandaCompleta?.p75 === 900, "PREMIUM: banda completa");
-ok(prem.effort?.hogar?.pct === 23.08 && prem.renta?.municipi.hogar?.latest?.value === 41208, "PREMIUM: esforç i renda presents");
-ok(prem.ipva?.catalunya?.acum2015?.value === 23.6, "PREMIUM: IPVA acumulat");
-ok(prem.terrDelta?.rentaVsCatalunya?.pctDiff === -8.31, "PREMIUM: delta territorial");
-
+// v91: amb la unificació, «pagament» = PRO (Pro Agents). El gating és el mateix.
 const pro = gateIndicators(FULL, "PRO", ALL_TRUE);
-ok(pro.bandaCompleta !== null && pro.effort !== null, "PRO: accés complet com Premium");
+ok(pro.teaser === null, "PRO: sense teaser");
+ok(pro.bandaCompleta?.p25 === 700 && pro.bandaCompleta?.p75 === 900, "PRO: banda completa");
+ok(pro.effort?.hogar?.pct === 23.08 && pro.renta?.municipi.hogar?.latest?.value === 41208, "PRO: esforç i renda presents");
+ok(pro.ipva?.catalunya?.acum2015?.value === 23.6, "PRO: IPVA acumulat");
+ok(pro.terrDelta?.rentaVsCatalunya?.pctDiff === -8.31, "PRO: delta territorial");
+ok(pro.evolucio !== null && pro.comparativa !== null, "PRO: evolució i comparativa presents");
 
-const flagOff = gateIndicators(FULL, "PREMIUM", { referenciaAmpliada: false, indicadorsTerritorials: true, evolucioTemporal: true, comparativaTerritorial: true });
+const flagOff = gateIndicators(FULL, "PRO", { referenciaAmpliada: false, indicadorsTerritorials: true, evolucioTemporal: true, comparativaTerritorial: true });
 ok(flagOff.bandaCompleta === null && flagOff.posVsMedian === null, "flag OFF (referenciaAmpliada): banda NULL");
 ok(flagOff.effort?.hogar?.pct === 23.08, "flag OFF: esforç segueix present (indicadorsTerritorials ON)");
 
-const flagTerrOff = gateIndicators(FULL, "PREMIUM", { referenciaAmpliada: true, indicadorsTerritorials: false, evolucioTemporal: true, comparativaTerritorial: true });
+const flagTerrOff = gateIndicators(FULL, "PRO", { referenciaAmpliada: true, indicadorsTerritorials: false, evolucioTemporal: true, comparativaTerritorial: true });
 ok(flagTerrOff.bandaCompleta !== null && flagTerrOff.effort === null, "flag OFF (indicadorsTerritorials): banda sí, esforç no");
 
 const nullSafe = gateIndicators(null, "FREE", ALL_TRUE);
 ok(nullSafe.medianaMunicipal === null && nullSafe.teaser === null, "full=null: res a anunciar (sense teaser fals), payload segur");
-const nullPrem = gateIndicators(null, "PREMIUM", ALL_TRUE);
-ok(nullPrem.bandaCompleta === null && nullPrem.teaser === null, "full=null i PREMIUM: sense teaser, tot null");
+const nullPro = gateIndicators(null, "PRO", ALL_TRUE);
+ok(nullPro.bandaCompleta === null && nullPro.teaser === null, "full=null i PRO: sense teaser, tot null");
 
 // ── PART B — catàleg editorial d'ajudes ─────────────────────────────────────
 console.log("\n── PART B · catàleg editorial d'ajudes (seed/fallback) ──");

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireVerifiedUser, isEmailNotVerifiedError } from "@/lib/auth";
-import { planAllows, valuationLimitForPlan, planName } from "@/lib/plans";
+import { planAllows, valuationLimitForPlan, planName, normalizePlan } from "@/lib/plans";
 import { rateLimit } from "@/lib/rate-limit";
 import { recordUsage, monthKey, USAGE_TYPES } from "@/lib/subscription";
 import { computeValuation, valueForYear, yearOfPeriod, type EstatConservacio, type ValuationData } from "@/lib/territorial";
@@ -38,9 +38,9 @@ export async function POST(req: Request) {
   const rl = await rateLimit(`valuation:${user.id}`, 10, 60_000);
   if (!rl.ok) return NextResponse.json({ error: "TOO_MANY" }, { status: 429 });
 
-  const plan = (user.plan as "FREE" | "PREMIUM" | "PRO") || "FREE";
+  const plan = normalizePlan(user.plan);
   if (!(await planAllows(plan, "valoracio"))) {
-    return NextResponse.json({ error: "PLAN_REQUIRED", plan: "PREMIUM" }, { status: 403 });
+    return NextResponse.json({ error: "PLAN_REQUIRED", plan: "PRO" }, { status: 403 });
   }
 
   // ---- entrada (sanejada) ----

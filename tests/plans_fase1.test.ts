@@ -1,17 +1,15 @@
 /**
- * FASE 1 (plans migració progressiva) — Gratuït: punts nous amb badge, mai
- * substituint res; historial de consultes amb TTL de 7 dies.
+ * FASE 1 (plans migració progressiva) → v91 UNIFICACIÓ: Gratuït i Pro Agents.
  *
- *  P1 — historialAccess(): gate pur per pla (full / ttlDies), amb el
- *       comportament vigent INTACTE (Premium amb historial=false a la BD
- *       continua veient l'upsell; Pro el manté il·limitat).
+ *  P1 — historialAccess(): gate pur per pla (full / ttlDies). El Gratuït
+ *       manté TTL 7 dies PER DECISIÓ DE MARC (v91: «la Fase Free mantener
+ *       7 dias» — sense tope de 3 consultes); PRO el manté il·limitat.
  *  P2 — historialCutoff(): data de retallada del TTL (mai llança).
- *  P3 — i18n: simetria ca/es dels bullets del Gratuït, textos existents
- *       conservats LITERALMENT (prefix), bullets nous presents, Premium i Pro
- *       sense cap canvi (no-regressió estricta).
+ *  P3 — i18n v91: dos plans publicats (Gratuït + Pro Agents), simetria
+ *       ca/es, cap clau «premium» comercial, FAQ present i honesta.
  *  P4 — cablejament: API history amb finestra TTL al servidor, cron de purga
- *       RGPD, vercel.json, migració SQL additiva (només FREE), UI (badge +
- *       enllaç a l'eina Consulta, pestanya historial desblocada al Gratuït).
+ *       RGPD, vercel.json, migració SQL additiva (només FREE), UI (enllaç a
+ *       l'eina Consulta, pestanya historial desblocada al Gratuït).
  *  P5 — guardes lingüístiques dels textos nous (cero «vivenda», cero «estima»).
  */
 import { describe, expect, test } from "bun:test";
@@ -35,18 +33,18 @@ describe("P1 — historialAccess(): gate pur del TTL de l'historial", () => {
     expect(historialAccess(PLANS_PRO_FEATURES)).toEqual({ full: true, ttlDies: -1 });
   });
 
-  test("Premium amb historial=false (config PRE-FASE 2): upsell intacte", () => {
+  test("plan sense historial (config hipotètica): upsell intacte", () => {
     // mateix contracte que sempre: sense features.historial no hi ha historial
-    // (des de la FASE 2 la BD de Premium l'activa; la funció continua sent
-    // conservadora per a qualsevol config que no el tingui).
-    const premiumPre: Record<string, unknown> = {
+    // (la funció continua sent conservadora per a qualsevol config que no el
+    // tingui — p. ex. un PlanSetting personalitzat de l'admin).
+    const sense: Record<string, unknown> = {
       comparador: true,
       exportCsv: false,
       historial: false,
       pdfMonth: false,
       valoracionsMonth: 5,
     };
-    expect(historialAccess(premiumPre as never)).toEqual({ full: false, ttlDies: 0 });
+    expect(historialAccess(sense as never)).toEqual({ full: false, ttlDies: 0 });
   });
 
   test("TTL no finit, negatiu o zero mai activa la finestra", () => {
@@ -74,20 +72,19 @@ describe("P2 — historialCutoff(): retallada del TTL", () => {
   });
 });
 
-describe("P3 — i18n: bullets del Gratuït (ca/es simètrics, existents intactes)", () => {
+describe("P3 — i18n v91: Gratuït publicat (ca/es simètrics)", () => {
   const ca = STRINGS.ca.plans.free.feats;
   const es = STRINGS.es.plans.free.feats;
 
-  test("8 bullets a les dues llengües (els 5 existents + 3 nous)", () => {
+  test("8 bullets a les dues llengües (publicats de la FASE 1, conservats a v91)", () => {
     expect(ca.length).toBe(8);
     expect(es.length).toBe(8);
   });
 
-  test("els textos existents es conserven LITERALMENT (prefix exacte)", () => {
-    expect(ca[0]).toBe("Mapa de tota Catalunya");
-    expect(es[0]).toBe("Mapa de toda Cataluña");
-    // «Modificar (con cuidado)»: el bullet de les 3 consultes conserva el
-    // literal original i només S'AFEGEIX el subtexto de l'encàrrec
+  test("els textos publicats es conserven (prefix exacte; v91 afegeix els 947 municipis al mapa)", () => {
+    expect(ca[0]).toContain("Mapa de tota Catalunya");
+    expect(es[0]).toContain("Mapa de toda Cataluña");
+    // el bullet de les 3 consultes conserva el literal original
     expect(ca[1]!.startsWith("Fins a 3 consultes detallades cada mes")).toBe(true);
     expect(es[1]!.startsWith("Hasta 3 consultas detalladas cada mes")).toBe(true);
     expect(ca[2]).toBe("Preu mitjà real per municipi");
@@ -103,49 +100,38 @@ describe("P3 — i18n: bullets del Gratuït (ca/es simètrics, existents intacte
     expect(es[1]).toContain("4 gráficos");
   });
 
-  test("3 punts nous amb el contingut de l'encàrrec", () => {
+  test("els 3 punts de la FASE 1 es conserven", () => {
     expect(ca[5]).toBe("Checklist pre-firma e informe imprimible bàsic (blocs A–D)");
     expect(es[5]).toBe("Checklist pre-firma e informe imprimible básico (bloques A–D)");
+    // DECISIÓ DE MARC v91: l'historial del Gratuït manté els 7 dies (sense tope de 3)
     expect(ca[6]).toBe("Historial de consultes guardat 7 dies");
     expect(es[6]).toBe("Historial de consultas guardado 7 días");
     expect(ca[7]).toBe("Sense targeta: registre només amb e-mail");
     expect(es[7]).toBe("Sin tarjeta: registro solo con e-mail");
   });
 
-  test("featsNou: Gratuït [5,6,7] i Premium [7,8,9,10] (FASE 2); Pro no en té", () => {
-    expect([...STRINGS.ca.plans.free.featsNou]).toEqual([5, 6, 7]);
-    expect([...STRINGS.es.plans.free.featsNou]).toEqual([5, 6, 7]);
-    // FASE 2 (plans migració): Premium incorpora 4 punts «Nou» amb el mateix
-    // patró; Pro NO en té fins a la FASE 3 (mai substituint res).
-    expect([...STRINGS.ca.plans.premium.featsNou]).toEqual([7, 8, 9, 10]);
-    expect([...STRINGS.es.plans.premium.featsNou]).toEqual([7, 8, 9, 10]);
-    expect(Object.keys(STRINGS.ca.plans.pro)).not.toContain("featsNou");
-    expect(Object.keys(STRINGS.es.plans.pro)).not.toContain("featsNou");
+  test("v91: cap clau «premium» comercial a l'i18n; featsNou buits (res no és «nou» ara)", () => {
+    for (const loc of ["ca", "es"] as const) {
+      expect(Object.keys((STRINGS as any)[loc].plans)).not.toContain("premium");
+      expect((STRINGS as any)[loc].plans.free.featsNou).toEqual([]);
+      expect(Object.keys((STRINGS as any)[loc].plans.pro)).not.toContain("featsNou");
+    }
   });
 
-  test("NO-regressió: els 7 bullets publicats de Premium es conserven LITERALMENT, en l'ordre original (FASE 2 només AFEGEIX)", () => {
-    const ca = [...STRINGS.ca.plans.premium.feats];
-    const es = [...STRINGS.es.plans.premium.feats];
-    expect(ca.length).toBe(11); // 7 publicats + 4 nous
-    expect(es.length).toBe(11);
-    expect(ca.slice(0, 7)).toEqual([
-      "Consultes il·limitades",
-      "Banda de referència P25–P75 i posició del teu preu",
-      "Indicadors oficials INE: IPVA, renda i esforç econòmic",
-      "Històric de lloguer per municipi (2005–2025)",
-      "Comparador fins a 6 municipis amb columnes avançades",
-      "Informe PDF professional de 10 pàgines (5/mes)",
-      "Suport prioritari",
-    ]);
-    expect(es.slice(0, 7)).toEqual([
-      "Consultas ilimitadas",
-      "Banda de referencia P25–P75 y posición de tu precio",
-      "Indicadores oficiales INE: IPVA, renta y esfuerzo económico",
-      "Histórico de alquiler por municipio (2005–2025)",
-      "Comparador hasta 6 municipios con columnas avanzadas",
-      "Informe PDF profesional de 10 páginas (5/mes)",
-      "Soporte prioritario",
-    ]);
+  test("v91: FAQ present a ca/es amb les 7 preguntes (P4/P1 declarats com a pendents, mai simulats)", () => {
+    for (const loc of ["ca", "es"] as const) {
+      const faq = (STRINGS as any)[loc].plans.faq;
+      expect(Array.isArray(faq)).toBe(true);
+      expect(faq.length).toBe(7);
+      for (const f of faq) {
+        expect(typeof f.q).toBe("string");
+        expect(typeof f.a).toBe("string");
+      }
+    }
+    // dedup de PDF (P2) i preus sense canvi forçat explícits a la FAQ
+    const caFaq = (STRINGS as any).ca.plans.faq.map((f: { q: string; a: string }) => f.q + " " + f.a).join(" ");
+    expect(caFaq).toContain("informes DISTINCTS");
+    expect(caFaq).toContain("sense acceptar-ho");
   });
 });
 
@@ -191,19 +177,22 @@ describe("P4 — cablejament FASE 1 (API + cron + migració + UI)", () => {
     expect(migration).toContain("- 'historialTtlDies'");
   });
 
-  test("plans.ts: defaults amb TTL 7 (FREE) i -1 (Premium/Pro, FASE 2) i helpers exportats", () => {
+  test("plans.ts: defaults amb TTL 7 (FREE, decisió de Marc v91) i -1 (PRO) i helpers exportats", () => {
     expect(plans).toContain("historialTtlDies: 7");
-    // FASE 2: Premium ja no té 0 (upsell) — «historial il·limitat» és un dels
-    // 4 punts nous; el default de codi i la migració s'alineen a -1.
     expect(plans).toContain("historialTtlDies: -1");
     expect(plans).not.toContain("historialTtlDies: 0");
     expect(plans).toContain("export function historialAccess");
     expect(plans).toContain("export function historialCutoff");
   });
 
-  test("UI: badge «Nou» + enllaç a l'eina Consulta + pestanya historial desblocada", () => {
-    expect(pricing).toContain("nouFeats");
+  test("UI v91: enllaç a l'eina Consulta + pestanya historial desblocada + 2 targetes", () => {
     expect(pricing).toContain('to: "/analitza"');
+    expect(pricing).toContain("md:grid-cols-2");
+    expect(pricing).not.toContain("PREMIUM");
+    // el nom «Pro Agents» ve de l'i18n (única font del nom publicat)
+    expect(STRINGS.ca.plans.pro.name).toBe("Pro Agents");
+    expect(STRINGS.es.plans.pro.name).toBe("Pro Agents");
+    expect(pricing).toContain("t.plans.faq");
     expect(panel).not.toContain('(id === "historial" || id === "preferits")');
     // FASE 2: el candau FREE s'estén a «alertes» i «normativa»; «preferits»
     // continua blocat (mateixa condició, ara composta).

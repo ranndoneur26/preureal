@@ -2,14 +2,14 @@
 
 /**
  * Preureal — Noves funcionalitats (F4): panell de valoració orientativa
- * de la renta d'una vivenda concreta (Premium/Pro).
+ * de la renta d'una vivenda concreta (Pro Agents).
  *
  * El formulari només recull característiques (superfície, habitacions, estat);
  * TOTA la valoració la fa el servidor (POST /api/valuation) amb la fiança
  * Incasòl vigent (base oficial, vivenda típica ~85 m²) + ajustos hedònics
  * aproximats i VISIBLES al desglossament (motor v2, constants documentades a
  * src/lib/territorial.ts). El client mai decideix res: sense sessió
- * Premium/Pro la resposta és 403, sense quota 402. L'horquilla és TERRITORIAL
+ * Sense Pro la resposta és 403, sense quota 402. L'horquilla és TERRITORIAL
  * (dispersió mesurada de la comarca/província el mateix any).
  */
 
@@ -150,7 +150,7 @@ function pctFactor(f: number): string {
 export default function ValuationPanel({ muniCode, muniName }: { muniCode: string; muniName: string }) {
   const { locale, navigate } = useApp();
   const ca = locale === "ca";
-  const { hasPremiumAccess, loading: planLoading, refresh } = useUserPlan();
+  const { hasProAgentsAccess, loading: planLoading, refresh } = useUserPlan();
 
   const [surface, setSurface] = useState("");
   const [rooms, setRooms] = useState("");
@@ -190,7 +190,7 @@ export default function ValuationPanel({ muniCode, muniName }: { muniCode: strin
       } else if (res.status === 422) {
         setError(d.message ?? (ca ? "Aquest municipi no té dada vigent de fiances." : "Este municipio no tiene dato vigente de fianzas."));
       } else if (res.status === 403) {
-        setError(ca ? "La valoració és per a comptes Premium o Pro." : "La valoración es para cuentas Premium o Pro.");
+        setError(ca ? "La valoració és per al pla Pro Agents." : "La valoración es para el plan Pro Agents.");
       } else {
         setError(ca ? "No s'ha pogut calcular la valoració. Torna-ho a provar." : "No se ha podido calcular la valoración. Inténtalo de nuevo.");
       }
@@ -210,13 +210,13 @@ export default function ValuationPanel({ muniCode, muniName }: { muniCode: strin
         </div>
       </div>
 
-      {planLoading ? null : !hasPremiumAccess ? (
+      {planLoading ? null : !hasProAgentsAccess ? (
         <div className="rounded-lg border border-amberline2 bg-ambersoft2 p-3 flex items-center gap-2">
           <Lock className="w-4 h-4 text-ember3 shrink-0" />
           <p className="text-xs text-amberdark flex-1">
             {ca
-              ? "Amb Premium o Pro: franja de lloguer orientativa per al teu habitatge a partir de les fiances oficials d'Incasòl i la dispersió real de la teva comarca."
-              : "Con Premium o Pro: horquilla de alquiler orientativa para tu vivienda a partir de las fianzas oficiales de Incasòl y la dispersión real de tu comarca."}
+              ? "Amb Pro Agents: franja de lloguer orientativa per al teu habitatge a partir de les fiances oficials d'Incasòl i la dispersió real de la teva comarca."
+              : "Con Pro Agents: horquilla de alquiler orientativa para tu vivienda a partir de las fianzas oficiales de Incasòl y la dispersión real de tu comarca."}
           </p>
           <button onClick={() => navigate("/preus")} className="px-3 py-1.5 rounded-lg bg-ember text-white text-[11px] font-bold shrink-0 hover:bg-ember2">
             {ca ? "Veure plans" : "Ver planes"}

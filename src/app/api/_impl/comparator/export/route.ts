@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requireVerifiedUser, isEmailNotVerifiedError } from "@/lib/auth";
-import { planAllows } from "@/lib/plans";
+import { planAllows, normalizePlan } from "@/lib/plans";
 import { rateLimit } from "@/lib/rate-limit";
 import { buildXlsx, XLSX_MIME, type XlsxCell } from "@/lib/xlsx";
 
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
   const rl = await rateLimit(`comparator-export:${user.id}`, 10, 60_000);
   if (!rl.ok) return NextResponse.json({ error: "TOO_MANY" }, { status: 429 });
 
-  const plan = (user.plan as "FREE" | "PREMIUM" | "PRO") || "FREE";
+  const plan = normalizePlan(user.plan);
   if (!(await planAllows(plan, "exportCsv"))) {
     return NextResponse.json({ error: "PLAN_REQUIRED", plan: "PRO" }, { status: 403 });
   }

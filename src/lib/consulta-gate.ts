@@ -32,7 +32,7 @@ import { consumeDetailQuery } from "@/lib/subscription";
 
 export interface GateOk {
   ok: true;
-  user: { id: string; email: string; plan: "FREE" | "PREMIUM" | "PRO" };
+  user: { id: string; email: string; plan: "FREE" | "PRO" };
 }
 
 export interface GateBlocked {
@@ -51,7 +51,7 @@ export async function gateDetailedQuery(): Promise<GateOk | GateBlocked> {
   const user = await getAuthUser();
   if (!user) return { ok: false, res: registratPrimerResponse() };
 
-  const plan = (user.plan === "PREMIUM" || user.plan === "PRO" ? user.plan : "FREE");
+  const plan = user.plan === "PRO" || user.plan === "PREMIUM" ? "PRO" : "FREE";
   const limit = (await getPlanSettings())[plan].quotaMonth;
   const quota = await consumeDetailQuery(user.id, limit);
   if (!quota.ok) {

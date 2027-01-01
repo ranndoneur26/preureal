@@ -103,7 +103,11 @@ export async function POST(req: Request) {
           break;
         }
         const userId = cs.metadata?.userId;
-        const plan = cs.metadata?.plan === "PRO" ? "PRO" : "PREMIUM";
+        // v91 (unificació): qualsevol checkout de subscripció és PRO — el
+        // metadata nou diu "PRO" i el de sessions antigues en vola podia dir
+        // "PREMIUM": tots dos volen el mateix pla ara (normalització
+        // documentada; el pla definitiu es re-deriva del price al webhook).
+        const plan = "PRO";
         if (userId) {
           // v23 — MAI es concedeix el pla sense verificar el pagament real:
           // amb mètodes de pagament asíncrons (SEPA, transferències) la sessió
@@ -256,7 +260,7 @@ export async function POST(req: Request) {
                 userId: prior.userId,
                 stripeCustomerId: String(s.customer || ""),
                 stripeSubscriptionId: String(s.id),
-                plan: derivedPlan ?? (prior.plan === "PRO" ? "PRO" : "PREMIUM"),
+                plan: derivedPlan ?? "PRO",
                 ...data,
               },
             });

@@ -86,7 +86,7 @@ export async function GET(req: Request) {
     if (DIGEST_SEND_DAYS.includes(now.getUTCDate())) {
       const monthKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
       const users = await db.user.findMany({
-        where: { active: true, alertsEnabled: true, emailVerifiedAt: { not: null }, plan: { in: ["PREMIUM", "PRO"] } },
+        where: { active: true, alertsEnabled: true, emailVerifiedAt: { not: null }, plan: { in: ["PREMIUM", "PRO"] } /* v91: transició inclusiva (PREMIUM→PRO) */ },
         select: { id: true, email: true, locale: true },
       });
       for (const u of users) {
@@ -190,7 +190,7 @@ export async function GET(req: Request) {
       where: {
         active: true,
         emailVerifiedAt: { not: null },
-        plan: { in: ["PREMIUM", "PRO"] },
+        plan: { in: ["PREMIUM", "PRO"] } /* v91: transició inclusiva (PREMIUM→PRO) */,
         favorites: { some: { alertPct: { not: null } } },
       },
       select: { id: true, email: true, locale: true },
@@ -335,7 +335,7 @@ export async function GET(req: Request) {
         active: true,
         alertsEnabled: true,
         emailVerifiedAt: { not: null },
-        plan: { in: ["PREMIUM", "PRO"] },
+        plan: { in: ["PREMIUM", "PRO"] } /* v91: transició inclusiva (PREMIUM→PRO) */,
         favorites: { some: { municipalityCode: { not: null } } },
       },
       select: { id: true, email: true, locale: true },

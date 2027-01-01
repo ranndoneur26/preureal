@@ -10,7 +10,7 @@
  * (pipeline no ejecutado en esa BD), las rutas devuelven 503 DATA_NOT_READY —
  * jamás se inventan datos ni se simula cobertura.
  *
- * Gating del nivel EDIFICIO (valor de producción): PREMIUM/PRO. El nivel ILLA
+ * Gating del nivel EDIFICIO (valor de producción): PRO. El nivel ILLA
  * es agregado municipal y queda público, coherente con el resto de datos
  * oficiales agregados del producto. Ningún endpoint existente cambia.
  */

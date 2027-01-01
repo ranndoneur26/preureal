@@ -109,10 +109,20 @@ export const STRINGS = {
     },
     plans: {
       title: "Preus clars, sense sorpreses",
-      subtitle: "Comença gratis. Passa't a Premium quan estiguis buscant pis de debò.",
-      free: { name: "Gratuït", price: "0 €", per: "per sempre", cta: "Comença gratis", feats: ["Mapa de tota Catalunya", "Fins a 3 consultes detallades cada mes — inclou l'eina Consulta (A–D) i l'Anàlisi de mercat (4 gràfics)", "Preu mitjà real per municipi", "Marcador d'àrea tensada", "Comparador fins a 2 municipis", "Checklist pre-firma e informe imprimible bàsic (blocs A–D)", "Historial de consultes guardat 7 dies", "Sense targeta: registre només amb e-mail"], featsNou: [5, 6, 7] },
-      premium: { name: "Premium", price: "7,99 €", per: "al mes", cta: "Activa Premium", feats: ["Consultes il·limitades", "Banda de referència P25–P75 i posició del teu preu", "Indicadors oficials INE: IPVA, renda i esforç econòmic", "Històric de lloguer per municipi (2005–2025)", "Comparador fins a 6 municipis amb columnes avançades", "Informe PDF professional de 10 pàgines (5/mes)", "Suport prioritari", "Valora v2 il·limitat: franja orientativa de renda per a habitatges concrets, sense quota mensual", "Mòdul normatiu complet: índex de referència vigent, IRAV, gran tenedor i SERPAVI", "Alertes de preu i normativa per municipi (fonts oficials, revisió diària)", "Historial de consultes il·limitat"], featsNou: [7, 8, 9, 10], popular: "El més triat" },
-      pro: { name: "Pro · agents", price: "19,99 €", per: "al mes", cta: "Activa Pro", feats: ["Tot el de Premium", "Exportació CSV de dades per municipi", "Informes PDF de 10 pàgines amb anàlisi del mercat, també d'edifici (30/mes)", "Ideal per a agents i gestors", "Accés prioritari a noves dades", "Factura nominal"] },
+      subtitle: "Comença gratis. Passa't a Pro Agents quan treballes de debò amb el lloguer.",
+      free: { name: "Gratuït", price: "0 €", per: "per sempre", cta: "Comença gratis", feats: ["Mapa de tota Catalunya amb els 947 municipis", "Fins a 3 consultes detallades cada mes — inclou l'eina Consulta (A–D) i l'Anàlisi de mercat (4 gràfics)", "Preu mitjà real per municipi", "Marcador d'àrea tensada", "Comparador fins a 2 municipis", "Checklist pre-firma e informe imprimible bàsic (blocs A–D)", "Historial de consultes guardat 7 dies", "Sense targeta: registre només amb e-mail"], featsNou: [] },
+      pro: { name: "Pro Agents", price: "29,90 €", per: "al mes", cta: "Activa Pro Agents", feats: ["Consultes de detall il·limitades dels 947 municipis", "Comparador de fins a 6 municipis o edificis amb columnes avançades i comparacions desades", "30 informes PDF professionals al mes: municipi i edifici", "Exportació CSV del dataset municipal i del comparador", "Banda de referència P25–P75 i posició del teu preu", "Indicadors oficials INE: IPVA, renda i esforç econòmic", "Històric de lloguer per municipi (2005–2025) i evolució any a any", "Valora v2 il·limitat: franja orientativa de renda per a habitatges concrets", "Mòdul normatiu complet: índex de referència vigent, IRAV, gran tenedor i SERPAVI", "Alertes de preu i normativa per municipi amb notificacions in-app", "Observatori Personal: 10 zones i 10 vivendes vigilades, comparativa i informe mensual PDF", "Historial il·limitat, preferits i factura nominal"], popular: "El pla dels professionals" },
+      modalitats: { mensual: "al mes", anual: "a l'any", anualEconomia: "Equivaleix a 2 mesos de regal", canvi: "Pots canviar entre modalitats quan vulguis amb prorrateig automàtic." },
+      ivaNote: "Els preus no inclouen IVA.",
+      faq: [
+        { q: "Hi ha modalitat anual?", a: "Sí: 299 € a l'any en comptes de 29,90 € cada mes. La pots triar a la targeta de Pro Agents i canviar-hi des del teu panell amb prorrateig automàtic de Stripe." },
+        { q: "Què passa amb el meu pla Premium?", a: "Premium ja no existeix com a pla: tots els subscriptors Premium han passat automàticament a Pro Agents conservant tot el que tenien i el seu preu de subscripció, i a més hi guanyen CSV, 30 informes PDF i l'Observatori complet." },
+        { q: "Ja era subscriptor de Pro: em canvia el preu?", a: "No. Els preus nous són només per a noves altes: cap subscriptor vigent canvia de preu sense acceptar-ho explícitament des del seu panell." },
+        { q: "Compten les descàrregues repetides d'un informe?", a: "No. La quota de 30 informes PDF compta informes DISTINCTS del mes: tornar a descarregar el mateix municipi o edifici no consumeix quota." },
+        { q: "Quins informes PDF inclou el pla?", a: "Informe professional de municipi i informe d'edifici per referència catastral. El PDF de valoració i el comparatiu es poden comprar sense subscripció a «Informes individuals»; integrar-los al pla és una millora pendent que publicarem quan sigui a punt." },
+        { q: "Les alertes tenen umbrales configurables?", a: "Les alertes vigents avisen dels canvis de període oficial de preu i de declaració de zona tensada. Els umbrales de percentatge configurables són una millora pendent de desenvolupament." },
+        { q: "Com cancel·lo?", a: "Des del teu panell, amb un clic, sense trucades ni formularis: mantens l'accés fins al final del període pagat." },
+      ],
       demoNote: "MODE DE PROVA: la compra està simulada (sense cobrament real) fins que el propietari connecti el seu compte de Stripe.",
       // v38.8 — informes individuals de pagament únic (Stripe mode payment)
       informes: {
@@ -121,7 +131,7 @@ export const STRINGS = {
         oneOff: "pagament únic",
         muni: {
           name: "Informe municipal PDF",
-          feats: ["El mateix informe professional de 10 pàgines que Premium", "Preu real registrat, banda P25–P75 i indicadors INE", "Històric, regulació d'àrees tensades i ajuts vigents"],
+          feats: ["El mateix informe professional de 10 pàgines que Pro", "Preu real registrat, banda P25–P75 i indicadors INE", "Històric, regulació d'àrees tensades i ajuts vigents"],
         },
         val: {
           name: "Valoració d'habitatge",
@@ -436,10 +446,20 @@ export const STRINGS = {
     },
     plans: {
       title: "Precios claros, sin sorpresas",
-      subtitle: "Empieza gratis. Pásate a Premium cuando estés buscando piso de verdad.",
-      free: { name: "Gratuito", price: "0 €", per: "para siempre", cta: "Empieza gratis", feats: ["Mapa de toda Cataluña", "Hasta 3 consultas detalladas cada mes — incluye la herramienta Consulta (A–D) y el Análisis de mercado (4 gráficos)", "Precio medio real por municipio", "Marcador de área tensionada", "Comparador hasta 2 municipios", "Checklist pre-firma e informe imprimible básico (bloques A–D)", "Historial de consultas guardado 7 días", "Sin tarjeta: registro solo con e-mail"], featsNou: [5, 6, 7] },
-      premium: { name: "Premium", price: "7,99 €", per: "al mes", cta: "Activa Premium", feats: ["Consultas ilimitadas", "Banda de referencia P25–P75 y posición de tu precio", "Indicadores oficiales INE: IPVA, renta y esfuerzo económico", "Histórico de alquiler por municipio (2005–2025)", "Comparador hasta 6 municipios con columnas avanzadas", "Informe PDF profesional de 10 páginas (5/mes)", "Soporte prioritario", "Valora v2 ilimitado: franja orientativa de renta para viviendas concretas, sin cuota mensual", "Módulo normativo completo: índice de referencia vigente, IRAV, gran tenedor y SERPAVI", "Alertas de precio y normativa por municipio (fuentes oficiales, revisión diaria)", "Historial de consultas ilimitado"], featsNou: [7, 8, 9, 10], popular: "El más elegido" },
-      pro: { name: "Pro · agentes", price: "19,99 €", per: "al mes", cta: "Activa Pro", feats: ["Todo lo de Premium", "Exportación CSV de datos por municipio", "Informes PDF de 10 páginas con análisis del mercado, también de edificio (30/mes)", "Ideal para agentes y gestores", "Acceso prioritario a nuevos datos", "Factura nominal"] },
+      subtitle: "Empieza gratis. Pásate a Pro Agents cuando trabajas de verdad con el alquiler.",
+      free: { name: "Gratuito", price: "0 €", per: "para siempre", cta: "Empieza gratis", feats: ["Mapa de toda Cataluña con los 947 municipios", "Hasta 3 consultas detalladas cada mes — incluye la herramienta Consulta (A–D) y el Análisis de mercado (4 gráficos)", "Precio medio real por municipio", "Marcador de área tensionada", "Comparador hasta 2 municipios", "Checklist pre-firma e informe imprimible básico (bloques A–D)", "Historial de consultas guardado 7 días", "Sin tarjeta: registro solo con e-mail"], featsNou: [] },
+      pro: { name: "Pro Agents", price: "29,90 €", per: "al mes", cta: "Activa Pro Agents", feats: ["Consultas de detalle ilimitadas de los 947 municipios", "Comparador de hasta 6 municipios o edificios con columnas avanzadas y comparaciones guardadas", "30 informes PDF profesionales al mes: municipio y edificio", "Exportación CSV del dataset municipal y del comparador", "Banda de referencia P25–P75 y posición de tu precio", "Indicadores oficiales INE: IPVA, renta y esfuerzo económico", "Histórico de alquiler por municipio (2005–2025) y evolución año a año", "Valora v2 ilimitado: franja orientativa de renta para viviendas concretas", "Módulo normativo completo: índice de referencia vigente, IRAV, gran tenedor y SERPAVI", "Alertas de precio y normativa por municipio con notificaciones in-app", "Observatorio Personal: 10 zonas y 10 viviendas vigiladas, comparativa e informe mensual PDF", "Historial ilimitado, favoritos y factura nominal"], popular: "El plan de los profesionales" },
+      modalitats: { mensual: "al mes", anual: "al año", anualEconomia: "Equivale a 2 meses de regalo", canvi: "Puedes cambiar entre modalidades cuando quieras con prorrateo automático." },
+      ivaNote: "Los precios no incluyen IVA.",
+      faq: [
+        { q: "¿Hay modalidad anual?", a: "Sí: 299 € al año en lugar de 29,90 € cada mes. Puedes elegirla en la tarjeta de Pro Agents y cambiar de modalidad desde tu panel con prorrateo automático de Stripe." },
+        { q: "¿Qué pasa con mi plan Premium?", a: "Premium ya no existe como plan: todos los suscriptores Premium han pasado automáticamente a Pro Agents conservando todo lo que tenían y su precio de suscripción, y además ganan CSV, 30 informes PDF y el Observatorio completo." },
+        { q: "Ya era suscriptor de Pro: ¿me cambia el precio?", a: "No. Los precios nuevos son solo para nuevas altas: ningún suscriptor vigente cambia de precio sin aceptarlo explícitamente desde su panel." },
+        { q: "¿Cuentan las descargas repetidas de un informe?", a: "No. La cuota de 30 informes PDF cuenta informes DISTINTOS del mes: volver a descargar el mismo municipio o edificio no consume cuota." },
+        { q: "¿Qué informes PDF incluye el plan?", a: "Informe profesional de municipio e informe de edificio por referencia catastral. El PDF de valoración y el comparativo se pueden comprar sin suscripción en «Informes individuales»; integrarlos en el plan es una mejora pendiente que publicaremos cuando esté lista." },
+        { q: "¿Las alertas tienen umbrales configurables?", a: "Las alertas vigentes avisan de los cambios de período oficial de precio y de declaración de zona tensionada. Los umbrales de porcentaje configurables son una mejora pendiente de desarrollo." },
+        { q: "¿Cómo cancelo?", a: "Desde tu panel, con un clic, sin llamadas ni formularios: mantienes el acceso hasta el final del período pagado." },
+      ],
       demoNote: "MODO PRUEBA: la compra está simulada (sin cobro real) hasta que el propietario conecte su cuenta de Stripe.",
       // v38.8 — informes individuales de pago único (Stripe mode payment)
       informes: {
@@ -448,7 +468,7 @@ export const STRINGS = {
         oneOff: "pago único",
         muni: {
           name: "Informe municipal PDF",
-          feats: ["El mismo informe profesional de 10 páginas que Premium", "Precio real registrado, banda P25–P75 e indicadores INE", "Histórico, regulación de áreas tensionadas y ayudas vigentes"],
+          feats: ["El mismo informe profesional de 10 páginas que Pro", "Precio real registrado, banda P25–P75 e indicadores INE", "Histórico, regulación de áreas tensionadas y ayudas vigentes"],
         },
         val: {
           name: "Valoración de vivienda",

@@ -34,9 +34,9 @@ const STEPS = [
     titleCa: "Desa preferits i crea alertes",
     titleEs: "Guarda favoritos y crea alertas",
     bodyCa:
-      "Amb Premium: desa municipis i edificis, reb un resum mensual i crea alertes perquè t'avisin si el preu vigent puja o baixa el % que triïs (o si la zona es declara tensada).",
+      "Amb Pro Agents: desa municipis i edificis, reb un resum mensual i crea alertes perquè t'avisin quan canviï el preu oficial vigent (o si la zona es declara tensada).",
     bodyEs:
-      "Con Premium: guarda municipios y edificios, recibe un resumen mensual y crea alertas para que te avisen si el precio vigente sube o baja el % que elijas (o si la zona se declara tensionada).",
+      "Con Pro Agents: guarda municipios y edificios, recibe un resumen mensual y crea alertas para que te avisen cuando cambie el precio oficial vigente (o si la zona se declara tensionada).",
   },
 ];
 

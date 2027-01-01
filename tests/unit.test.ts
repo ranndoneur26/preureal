@@ -72,19 +72,28 @@ describe("security: escapament i sanitització", () => {
 });
 
 describe("plans: valors per defecte", () => {
-  test("FREE 3 consultes, il·limitats -1, features correctes", () => {
+  test("v91: dos plans — FREE 3 consultes, PRO il·limitats (Premium unificat)", () => {
+    expect(Object.keys(PLANS).sort()).toEqual(["FREE", "PRO"]);
     expect(PLANS.FREE.quotaMonth).toBe(3);
-    expect(PLANS.PREMIUM.quotaMonth).toBe(-1);
+    expect(PLANS.PRO.quotaMonth).toBe(-1);
+    expect(PLANS.FREE.comparatorMax).toBe(2);
+    expect(PLANS.PRO.comparatorMax).toBe(6);
+    // PRO = Pro Agents amb tot el de l'antic Premium + CSV + pdfEdifici (reactivat)
     expect(PLANS.PRO.features.exportCsv).toBe(true);
-    expect(PLANS.FREE.features.exportCsv).toBe(false);
-    expect(PLANS.PREMIUM.features.preferits).toBe(true);
-    expect(PLANS.PREMIUM.features.pdfEdifici).toBe(false);
     expect(PLANS.PRO.features.pdfEdifici).toBe(true);
+    expect(PLANS.PRO.features.observatori).toBe(true);
+    expect(PLANS.PRO.features.comparacionsGuardades).toBe(true);
+    expect(PLANS.PRO.features.normativaCompleta).toBe(true);
+    expect(PLANS.PRO.features.alertes).toBe(true);
+    // Gratuït sense res de pagament, historial TTL 7 (decisió de Marc v91)
+    expect(PLANS.FREE.features.historial).toBe(false);
+    expect(PLANS.FREE.features.historialTtlDies).toBe(7);
+    expect(PLANS.FREE.features.comparacionsGuardades).toBe(false);
   });
-  test("Fase 6: quota PDF/mes (pdfMonth) FREE 0, PREMIUM 5, PRO 30", () => {
+  test("Fase 6 → v91: quota PDF/mes (pdfMonth) FREE 0, PRO 30", () => {
     expect(PLANS.FREE.features.pdfMonth).toBe(0);
-    expect(PLANS.PREMIUM.features.pdfMonth).toBe(5);
     expect(PLANS.PRO.features.pdfMonth).toBe(30);
+    expect(PLANS.PRO.priceEur).toBe(29.9); // llista nova Pro Agents (BD pot sobreescriure)
   });
 });
 

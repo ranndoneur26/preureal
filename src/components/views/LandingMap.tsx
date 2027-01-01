@@ -5,7 +5,7 @@ import { useApp } from "@/components/app-context";
 import { Expand } from "lucide-react";
 
 /**
- * v49 — MINI-MAPA PREMIUM de la portada: la mateixa visualització que el
+ * v49 — MINI-MAPA destacat de la portada: la mateixa visualització que el
  * /mapa (edificis ICGC colrats per la renta real registrada, fiances Incasòl)
  * però compacta i sense panell: un mapa viu sota el bloc de text del hero.
  *

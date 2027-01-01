@@ -106,6 +106,8 @@ export async function GET(req: Request) {
             id: { in: withAlerts.map((w) => w.userId) },
             active: true,
             emailVerifiedAt: { not: null },
+            // v91: filtre TRANSICIÓ inclusiu (PREMIUM normalitzat a PRO per la
+            // migració 20270102120000; ningú queda silenciat durant el pas)
             plan: { in: ["PREMIUM", "PRO"] },
           },
           select: { id: true, email: true, locale: true },

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireVerifiedUser, isEmailNotVerifiedError } from "@/lib/auth";
-import { observatoriLimitsForPlan } from "@/lib/plans";
+import { observatoriLimitsForPlan, normalizePlan } from "@/lib/plans";
 import { OBS_DATA_SOURCES } from "@/lib/observatori";
 
 /**
@@ -34,7 +34,7 @@ export async function GET() {
     }
     return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   }
-  const plan = (user.plan as "FREE" | "PREMIUM" | "PRO") || "FREE";
+  const plan = normalizePlan(user.plan);
   const limits = await observatoriLimitsForPlan(plan);
   if (!limits.allowed) {
     return NextResponse.json({ error: "PLAN_REQUIRED", plan: "PRO" }, { status: 403 });

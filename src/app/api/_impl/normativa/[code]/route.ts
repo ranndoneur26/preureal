@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireVerifiedUser, isEmailNotVerifiedError } from "@/lib/auth";
-import { planAllows } from "@/lib/plans";
+import { planAllows, normalizePlan } from "@/lib/plans";
 import { rateLimit } from "@/lib/rate-limit";
 import { NORM_FACTS, SERPAVI_URL, ORIENTATION_DISCLAIMER, tensePublicacio } from "@/lib/analitza";
 
@@ -47,9 +47,9 @@ export async function GET(
   const rl = await rateLimit(`normativa:${user.id}`, 30, 60_000);
   if (!rl.ok) return NextResponse.json({ error: "TOO_MANY" }, { status: 429 });
 
-  const plan = (user.plan as "FREE" | "PREMIUM" | "PRO") || "FREE";
+  const plan = normalizePlan(user.plan);
   if (!(await planAllows(plan, "normativaCompleta"))) {
-    return NextResponse.json({ error: "PLAN_REQUIRED", plan: "PREMIUM" }, { status: 403 });
+    return NextResponse.json({ error: "PLAN_REQUIRED", plan: "PRO" }, { status: 403 });
   }
 
   const { code } = await params;

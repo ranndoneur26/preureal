@@ -2,7 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import * as bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
-import { syncUserPlan } from "@/lib/plans";
+import { normalizePlan, syncUserPlan } from "@/lib/plans";
 import type { User } from "@prisma/client";
 
 /**
@@ -55,7 +55,7 @@ export interface SessionPayload {
   userId: string;
   email: string;
   role: "USER" | "ADMIN";
-  plan: "FREE" | "PREMIUM" | "PRO";
+  plan: "FREE" | "PRO";
   tv: number; // tokenVersion per revocació
 }
 
@@ -72,7 +72,7 @@ export function sessionPayloadFor(user: User): SessionPayload {
     userId: user.id,
     email: user.email,
     role: user.role === "ADMIN" ? "ADMIN" : "USER",
-    plan: (user.plan === "PREMIUM" || user.plan === "PRO" ? user.plan : "FREE"),
+    plan: normalizePlan(user.plan),
     tv: user.tokenVersion,
   };
 }
@@ -138,7 +138,7 @@ async function decodeToken(token: string): Promise<SessionPayload | null> {
       userId: String(payload.userId),
       email: String(payload.email),
       role: payload.role === "ADMIN" ? "ADMIN" : "USER",
-      plan: payload.plan === "PREMIUM" || payload.plan === "PRO" ? payload.plan : "FREE",
+      plan: normalizePlan(String(payload.plan || "")),
       tv: Number(payload.tv || 0),
     };
   } catch {

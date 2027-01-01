@@ -32,8 +32,8 @@ describe("D3 — límits confirmats 10/10/5, res publicat no canvia", () => {
     });
   });
 
-  test("FREE i PREMIUM: sense Observatori, però amb els límits a zero (no negatives)", () => {
-    for (const cfg of [PLANS.FREE, PLANS.PREMIUM]) {
+  test("v91 — FREE: sense Observatori, però amb els límits a zero (no negatives)", () => {
+    for (const cfg of [PLANS.FREE]) {
       const a = observatoriAccess(cfg.features);
       expect(a.allowed).toBe(false);
       expect(a.zonesMax).toBe(0);
@@ -46,14 +46,9 @@ describe("D3 — límits confirmats 10/10/5, res publicat no canvia", () => {
     // D3 només afegeix obsComparacioMax (Comparació de l'Observatori, F3):
     // comparatorMax és el comparador PUBLICAT i no es toca.
     expect(PLANS.FREE.comparatorMax).toBe(2);
-    expect(PLANS.PREMIUM.comparatorMax).toBe(6);
     expect(PLANS.PRO.comparatorMax).toBe(6);
-    expect(PLANS.PREMIUM.priceEur).toBe(8.99);
-    expect(PLANS.PRO.priceEur).toBe(24.99);
-    // l'estrella del mapa segueix sent Premium il·limitada (feature preferits,
-    // sense cap límit nou per a qui NO té features.observatori)
-    expect(PLANS.PREMIUM.features.preferits).toBe(true);
-    expect(PLANS.PREMIUM.features.observatori).toBe(false);
+    expect(PLANS.PRO.features.pdfMonth).toBe(30);
+    expect(PLANS.FREE.quotaMonth).toBe(3);
   });
 
   test("observatoriAccess: l'admin pot reconfigurar via PlanSetting (merge) amb fallback defensiu", () => {
@@ -61,8 +56,8 @@ describe("D3 — límits confirmats 10/10/5, res publicat no canvia", () => {
     expect(observatoriAccess(merged)).toEqual({ allowed: true, zonesMax: 8, vivendesMax: 10, comparacioMax: 3 });
     const boig = { ...PLANS.PRO.features, obsComparacioMax: "cinc" as unknown as number };
     expect(observatoriAccess(boig).comparacioMax).toBe(5); // fallback al default del PRD
-    // obrir l'Observatori a Premium des de l'admin hereta els defaults del PRD
-    const prem = { ...PLANS.PREMIUM.features, ...JSON.parse('{"observatori": true}') };
+    // obrir l'Observatori a un pla sense ell des de l'admin hereta els defaults del PRD
+    const prem = { ...PLANS.FREE.features, ...JSON.parse('{"observatori": true}') };
     expect(observatoriAccess(prem)).toEqual({ allowed: true, zonesMax: 10, vivendesMax: 10, comparacioMax: 5 });
   });
 

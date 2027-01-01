@@ -73,7 +73,7 @@ interface GatedIndicatorsResponse {
  * Fase 4 — Bloc «Referència oficial i context» de la fitxa (FullPanel).
  * Les dades decideixen-les SEMPRE el servidor (/api/indicators/muni/:code):
  * el client només pinta el que ha rebut (gratuït: mediana + teaser;
- * Premium/Pro: banda, posició, IPVA, renda i esforç amb metodologia).
+ * Pro: banda, posició, IPVA, renda i esforç amb metodologia).
  */
 function IndicadorsOficials({ muniCode, muniName, price }: { muniCode: string; muniName: string; price: number | null }) {
   const { locale, navigate } = useApp();
@@ -149,16 +149,16 @@ function IndicadorsOficials({ muniCode, muniName, price }: { muniCode: string; m
           <Lock className="w-4 h-4 text-ember3 shrink-0" />
           <p className="text-xs text-amberdark flex-1">
             {ca
-              ? "Amb Premium: banda completa P25–P75, posició del teu preu, evolució del lloguer any a any, comparativa comarca/província, renda mitjana i esforç econòmic amb dades oficials."
-              : "Con Premium: banda completa P25–P75, posición de tu precio, evolución del alquiler año a año, comparativa comarca/provincia, renta media y esfuerzo económico con datos oficiales."}
+              ? "Amb Pro Agents: banda completa P25–P75, posició del teu preu, evolució del lloguer any a any, comparativa comarca/província, renda mitjana i esforç econòmic amb dades oficials."
+              : "Con Pro Agents: banda completa P25–P75, posición de tu precio, evolución del alquiler año a año, comparativa comarca/provincia, renta media y esfuerzo económico con datos oficiales."}
           </p>
           <button onClick={() => navigate("/preus")} className="px-3 py-1.5 rounded-lg bg-ember text-white text-[11px] font-bold shrink-0 hover:bg-ember2">
-            {ca ? "Veure Premium" : "Ver Premium"}
+            {ca ? "Descobrir Pro Agents" : "Descubrir Pro Agents"}
           </button>
         </div>
       )}
 
-      {/* — PREMIUM: banda + posició — */}
+      {/* — PRO: banda + posició — */}
       {banda && (
         <div className="space-y-2">
           <div className="flex justify-between text-[11px] text-stone font-semibold">
@@ -188,7 +188,7 @@ function IndicadorsOficials({ muniCode, muniName, price }: { muniCode: string; m
         </div>
       )}
 
-      {/* — PREMIUM: IPVA — */}
+      {/* — PRO: IPVA — */}
       {resp.ipva?.catalunya && (
         <div className="text-sm">
           <div className="text-[11px] font-semibold text-stone uppercase">{ca ? "Evolució del mercat (IPVA INE)" : "Evolución del mercado (IPVA INE)"}</div>
@@ -220,7 +220,7 @@ function IndicadorsOficials({ muniCode, muniName, price }: { muniCode: string; m
         </div>
       )}
 
-      {/* — PREMIUM: renda + esforç — */}
+      {/* — PRO: renda + esforç — */}
       {resp.renta?.municipi.hogar?.latest && (
         <div className="text-sm">
           <div className="text-[11px] font-semibold text-stone uppercase">{ca ? "Renda i esforç econòmic (INE)" : "Renta y esfuerzo económico (INE)"}</div>
@@ -273,7 +273,7 @@ function IndicadorsOficials({ muniCode, muniName, price }: { muniCode: string; m
         </div>
       )}
 
-      {/* — Noves funcionalitats (F1): evolució temporal — Premium — */}
+      {/* — Noves funcionalitats (F1): evolució temporal — PRO — */}
       {resp.evolucio && resp.evolucio.muni.length >= 2 && (() => {
         const evo = resp.evolucio;
         const evoSeries: LineSeries[] = [
@@ -314,7 +314,7 @@ function IndicadorsOficials({ muniCode, muniName, price }: { muniCode: string; m
         );
       })()}
 
-      {/* — Noves funcionalitats (F2): comparativa territorial — Premium — */}
+      {/* — Noves funcionalitats (F2): comparativa territorial — PRO — */}
       {resp.comparativa && resp.comparativa.muni.value > 0 && (() => {
         const comp = resp.comparativa;
         const compRows: BarRow[] = [
@@ -933,7 +933,7 @@ export default function MapView() {
     }
   }, [rcInput, t, locale, loadBuildingsInView, onSelectBuilding, runLookup]);
 
-  const doCheckout = async (plan: "PREMIUM" | "PRO") => {
+  const doCheckout = async (plan: "PRO") => {
     try {
       const res = await fetch("/api/stripe/checkout", {
         method: "POST",
@@ -1018,8 +1018,8 @@ export default function MapView() {
         }
         setPdfLocked(true); // Fase 5 — el missatge inclou CTA als plans
         setPdfMsg(d.plan === "PRO"
-          ? (locale === "ca" ? "L'informe d'edifici requereix el pla Pro · agents (19,99 €/mes)." : "El informe de edificio requiere el plan Pro · agentes (19,99 €/mes).")
-          : (locale === "ca" ? "L'informe PDF requereix el pla Premium (7,99 €/mes)." : "El informe PDF requiere el plan Premium (7,99 €/mes)."));
+          ? (locale === "ca" ? "L'informe d'edifici requereix el pla Pro Agents." : "El informe de edificio requiere el plan Pro Agents.")
+          : (locale === "ca" ? "L'informe PDF requereix el pla Pro Agents." : "El informe PDF requiere el plan Pro Agents."));
         return;
       }
       if (res.status === 404) {
@@ -1553,7 +1553,7 @@ function FullPanel({
   quota: { used: number; limit: number } | null;
   t: any;
   navigate: (r: string) => void;
-  doCheckout: (p: "PREMIUM" | "PRO") => void;
+  doCheckout: (p: "PRO") => void;
   toggleFavorite: () => void;
   favState: "idle" | "saved" | "error" | "plan" | "limit";
   downloadPdf: () => void;
@@ -1699,9 +1699,9 @@ function FullPanel({
   const plan = auth.user?.plan ?? "FREE";
   // CSV: només Pro · agents (features.exportCsv).
   const csvNeedsPro = plan !== "PRO";
-  // PDF: municipi amb Premium ja n'hi ha; l'informe D'EDIFICI requereix Pro
-  // (features.pdfEdifici). Sense sessió (plan FREE per defecte) → candau.
-  const pdfNeedsProHere = plan === "FREE" || (plan === "PREMIUM" && Boolean(lookup.building?.id));
+  // PDF: l'informe de municipi i el D'EDIFICI són de Pro (features.pdfMunicipi
+  // / pdfEdifici). Sense sessió (plan FREE per defecte) → candau.
+  const pdfNeedsProHere = plan !== "PRO";
 
   return (
     <div className="space-y-4">
@@ -1811,7 +1811,7 @@ function FullPanel({
       {/* Fase 4 — bloc «Referència oficial i context» (INE + mercat registrat) */}
       <IndicadorsOficials muniCode={mun.code} muniName={mun.name} price={isFinite(yourRentNum) && yourRentNum > 0 ? yourRentNum : null} />
 
-      {/* Noves funcionalitats (F4) — valoració orientativa de lloguer (Premium/Pro) */}
+      {/* Noves funcionalitats (F4) — valoració orientativa de lloguer (PRO) */}
       <ValuationPanel muniCode={mun.code} muniName={mun.name} />
 
       {/* COMPARADOR + ACCIONS */}
@@ -1821,7 +1821,7 @@ function FullPanel({
           <div className="flex items-center gap-1">
             <button
               onClick={toggleFavorite}
-              title={locale === "ca" ? "Desa als preferits (Premium)" : "Guarda en favoritos (Premium)"}
+              title={locale === "ca" ? "Desa als preferits (Pro Agents)" : "Guarda en favoritos (Pro Agents)"}
               className={`p-1.5 rounded-lg hover:bg-sand ${favState === "saved" ? "text-ember" : "text-stone"}`}
             >
               <Star className={`w-4 h-4 ${favState === "saved" ? "fill-ember" : ""}`} />
@@ -1829,8 +1829,8 @@ function FullPanel({
             <button
               onClick={downloadPdf}
               title={locale === "ca"
-                ? (pdfNeedsProHere ? "Descarrega l'informe PDF d'edifici (Pro · agents)" : "Descarrega l'informe PDF (Premium)")
-                : (pdfNeedsProHere ? "Descarga el informe PDF de edificio (Pro · agentes)" : "Descarga el informe PDF (Premium)")}
+                ? (pdfNeedsProHere ? "Descarrega l'informe PDF d'edifici (Pro Agents)" : "Descarrega l'informe PDF (Pro Agents)")
+                : (pdfNeedsProHere ? "Descarga el informe PDF de edificio (Pro Agents)" : "Descarga el informe PDF (Pro Agents)")}
               className={`relative p-1.5 rounded-lg hover:bg-sand ${pdfNeedsProHere ? "text-ambertext" : "text-stone"}`}
             >
               <FileDown className="w-4 h-4" />
@@ -1859,7 +1859,7 @@ function FullPanel({
         )}
         {favState === "plan" && (
           <div className="mt-2 text-xs text-ambertext">
-            {locale === "ca" ? "Els preferits són del pla Premium." : "Los favoritos son del plan Premium."}{" "}
+            {locale === "ca" ? "Els preferits són del pla Pro Agents." : "Los favoritos son del plan Pro Agents."}{" "}
             <button onClick={() => navigate("/preus")} className="underline">{t.map.panel.upgrade}</button>
           </div>
         )}

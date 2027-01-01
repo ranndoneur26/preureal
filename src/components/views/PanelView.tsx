@@ -52,7 +52,11 @@ export default function PanelView() {
   const [alertsOn, setAlertsOn] = useState<boolean | null>(null);
   // v31 — cambio de plan self-service (avisos con diff de lo que se gana/pierde)
   const [plansCfg, setPlansCfg] = useState<Array<PlanShapeLite & { id: string; priceEur: number }> | null>(null);
-  const [changeTarget, setChangeTarget] = useState<PlanIdLite | null>(null);
+  // v91 — payload complet de /api/plans (modalitats de Pro Agents)
+  const [plansCfgMod, setPlansCfgMod] = useState<{
+    proAgents: { monthly: { available: boolean; priceEur: number }; annual: { available: boolean; priceEur: number | null } };
+  } | null>(null);
+  const [changeTarget, setChangeTarget] = useState<PlanIdLite | "PRO_YEAR" | "PRO_MONTH" | null>(null);
   const [changeMsg, setChangeMsg] = useState<string | null>(null);
   // v37 — retención antes de cancelar: modal con alternativas + motivo opcional
   const [retentionOpen, setRetentionOpen] = useState(false);
@@ -182,6 +186,7 @@ export default function PanelView() {
       // v31: config efectiva de planes para los avisos del cambio (misma fuente que el backend)
       const p = await j("/api/plans");
       if (p?.ok && p.d?.plans) setPlansCfg(p.d.plans);
+      if (p?.ok && p.d?.proAgents) setPlansCfgMod(p.d);
     }
     if (tabId === "informes" && myReports === null) {
       const r = await j("/api/account/export");
@@ -248,8 +253,7 @@ export default function PanelView() {
   }
 
   const u = auth.user;
-  const planName =
-    u.plan === "PRO" ? t.plans.pro.name : u.plan === "PREMIUM" ? t.plans.premium.name : t.plans.free.name;
+  const planName = u.plan === "PRO" ? t.plans.pro.name : t.plans.free.name;
 
   const saveProfile = async () => {
     setBusy(true);
@@ -404,20 +408,21 @@ export default function PanelView() {
     }
   };
 
-  // v31 — cambio de plan self-service: aviso (gana/pierde) → confirmación → POST → refresh
-  const priceLabel = (id: "PREMIUM" | "PRO") => {
+  // v31/v91 — cambio de plan/modalidad self-service: aviso (gana/pierde) →
+  // confirmación → POST (targetPlan + interval) → refresh
+  const priceLabel = (id: "PRO") => {
     const p = plansCfg?.find((x) => x.id === id);
     return p ? ` (${p.priceEur.toFixed(2).replace(".", ",")} €/mes)` : "";
   };
 
-  const changePlan = async (target: PlanIdLite) => {
+  const changePlan = async (target: PlanIdLite, interval?: "month" | "year") => {
     setBusy(true);
     setChangeMsg(null);
     try {
       const res = await fetch("/api/subscription/change", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetPlan: target }),
+        body: JSON.stringify({ targetPlan: target, ...(interval ? { interval } : {}) }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -430,7 +435,7 @@ export default function PanelView() {
       loadTab("facturacio");
       const ca = locale === "ca";
       if (d.mode === "STRIPE_PRORATED") {
-        setChangeMsg(ca ? "Canvi aplicat: Stripe imputarà el prorrateig a la pròxima factura." : "Cambio aplicado: Stripe imputará el prorrateo en la próxima factura.");
+        setChangeMsg(ca ? "Canvi aplicat: Stripe imputarà el prorrateig a la pròpia factura." : "Cambio aplicado: Stripe imputará el prorrateo en la próxima factura.");
       } else if (d.mode === "DOWNGRADE_SCHEDULED") {
         setChangeMsg(ca
           ? `Baixa programada: mantindràs l'accés pagat fins al ${d.effectiveAt ? new Date(d.effectiveAt).toLocaleDateString() : "final del període"}.`
@@ -992,7 +997,7 @@ export default function PanelView() {
           {u.plan === "FREE" && auth.quota && (
             <Row label={t.panel.quota} value={`${auth.quota.used} / ${auth.quota.limit}`} />
           )}
-          {(u.plan === "PREMIUM" || u.plan === "PRO") && (
+          {u.plan === "PRO" && (
             <>
               <Row label={t.panel.quota} value={t.panel.unlimited} />
               <Row
@@ -1139,7 +1144,7 @@ export default function PanelView() {
                   <ExternalLink className="w-4 h-4" /> {locale === "ca" ? "Portal de client Stripe" : "Portal de cliente Stripe"}
                 </button>
               )}
-              {(u.plan === "PREMIUM" || u.plan === "PRO") && billing?.subscriptions.some((s) => s.demo) && (
+              {u.plan === "PRO" && billing?.subscriptions.some((s) => s.demo) && (
                 <button onClick={cancelDemo} disabled={busy} className="text-sm text-ember3 underline disabled:opacity-50">
                   {t.panel.cancelDemo}
                 </button>
@@ -1147,41 +1152,44 @@ export default function PanelView() {
             </div>
           </div>
 
-          {/* v31 — CANVI DE PLA self-service amb avís de què es guanya/perd */}
-          {(u.plan === "PREMIUM" || u.plan === "PRO") && plansCfg && (
+          {/* v31/v91 — CANVI DE PLA O MODALITAT self-service amb avís de què es guanya/perd */}
+          {u.plan === "PRO" && plansCfg && (
             <div className="bg-card rounded-2xl border border-line p-6">
-              <h3 className="font-bold mb-1">{locale === "ca" ? "Canviar de pla" : "Cambiar de plan"}</h3>
+              <h3 className="font-bold mb-1">{locale === "ca" ? "Canviar de pla o modalitat" : "Cambiar de plan o modalidad"}</h3>
               <p className="text-sm text-moss">
                 {locale === "ca"
-                  ? "Canvia de pla quan vulguis des d'aquí. Abans de confirmar veuràs exactament què guanyes i què perds: les teves dades mai s'esborren."
-                  : "Cambia de plan cuando quieras desde aquí. Antes de confirmar verás exactamente qué ganas y qué pierdes: tus datos nunca se borran."}
+                  ? "Canvia entre mensual i anual o baixa al pla gratuït quan vulguis. Abans de confirmar veuràs exactament què guanyes i què perds: les teves dades mai s'esborren."
+                  : "Cambia entre mensual y anual o baja al plan gratuito cuando quieras. Antes de confirmar verás exactamente qué ganas y qué pierdes: tus datos nunca se borran."}
               </p>
               <div className="mt-3 flex gap-2 flex-wrap">
-                {u.plan === "PREMIUM" && (
-                  <button onClick={() => setChangeTarget("PRO")} disabled={busy} className="px-4 py-2 rounded-lg bg-pine text-white text-sm font-semibold hover:bg-pine2 disabled:opacity-50">
-                    {locale === "ca" ? "Pasar a Pro·Agents" : "Pasar a Pro·Agentes"}{priceLabel("PRO")}
+                {plan.billingInterval !== "year" && plansCfgMod?.proAgents.annual.available && (
+                  <button onClick={() => setChangeTarget("PRO_YEAR")} disabled={busy} className="px-4 py-2 rounded-lg bg-pine text-white text-sm font-semibold hover:bg-pine2 disabled:opacity-50">
+                    {locale === "ca" ? "Passar a la modalitat anual (299 €/any)" : "Pasar a la modalidad anual (299 €/año)"}
                   </button>
                 )}
-                {u.plan === "PRO" && (
-                  <button onClick={() => setChangeTarget("PREMIUM")} disabled={busy} className="px-4 py-2 rounded-lg bg-pine text-white text-sm font-semibold hover:bg-pine2 disabled:opacity-50">
-                    {locale === "ca" ? "Pasar a Premium" : "Pasar a Premium"}{priceLabel("PREMIUM")}
+                {plan.billingInterval === "year" && (
+                  <button onClick={() => setChangeTarget("PRO_MONTH")} disabled={busy} className="px-4 py-2 rounded-lg bg-pine text-white text-sm font-semibold hover:bg-pine2 disabled:opacity-50">
+                    {locale === "ca" ? "Tornar a la modalitat mensual" : "Volver a la modalidad mensual"}
                   </button>
                 )}
                 <button onClick={() => setChangeTarget("FREE")} disabled={busy} className="px-4 py-2 rounded-lg border border-ember3 text-ember3 text-sm font-semibold hover:bg-embersoft disabled:opacity-50">
-                  {locale === "ca" ? "Pasar al pla gratuït" : "Pasar al plan gratuito"}
+                  {locale === "ca" ? "Baixar al pla gratuït" : "Bajar al plan gratuito"}
                 </button>
               </div>
 
               {changeTarget && (() => {
-                const fromPlan = (u.plan === "PRO" ? "PRO" : "PREMIUM") as PlanIdLite;
+                const fromPlan: PlanIdLite = "PRO";
                 const byId: Record<string, PlanShapeLite> = {};
                 for (const p of plansCfg) byId[p.id] = p;
-                const d = diffPlanKeys(fromPlan, changeTarget, byId);
+                const isModality = changeTarget === "PRO_YEAR" || changeTarget === "PRO_MONTH";
+                const d = isModality ? { gained: [] as never[], lost: [] as never[] } : diffPlanKeys(fromPlan, "FREE", byId);
                 const isFreeTarget = changeTarget === "FREE";
                 const isStripeReal = Boolean(billing?.stripeConfigured) && !billing?.subscriptions.some((s) => s.demo);
                 const targetName = isFreeTarget
                   ? (locale === "ca" ? "el pla gratuït" : "el plan gratuito")
-                  : changeTarget === "PRO" ? "Pro·Agents" : "Premium";
+                  : changeTarget === "PRO_YEAR"
+                    ? (locale === "ca" ? "la modalitat anual de Pro Agents (299 €/any)" : "la modalidad anual de Pro Agents (299 €/año)")
+                    : (locale === "ca" ? "la modalitat mensual de Pro Agents" : "la modalidad mensual de Pro Agents");
                 return (
                   <div className="mt-4 rounded-xl border border-ambergold bg-ambersoft2 p-4">
                     <p className="text-sm font-bold flex items-center gap-1.5">
@@ -1222,7 +1230,17 @@ export default function PanelView() {
                         : ""}
                     </p>
                     <div className="mt-3 flex gap-2 flex-wrap">
-                      <button onClick={() => changePlan(changeTarget)} disabled={busy} className="px-4 py-2 rounded-lg bg-pine text-white text-sm font-bold hover:bg-pine2 disabled:opacity-50">
+                      <button
+                        onClick={() =>
+                          changeTarget === "PRO_YEAR"
+                            ? changePlan("PRO", "year")
+                            : changeTarget === "PRO_MONTH"
+                              ? changePlan("PRO", "month")
+                              : changePlan(changeTarget)
+                        }
+                        disabled={busy}
+                        className="px-4 py-2 rounded-lg bg-pine text-white text-sm font-bold hover:bg-pine2 disabled:opacity-50"
+                      >
                         {busy ? "…" : (locale === "ca" ? "Sí, confirma el canvi" : "Sí, confirmar el cambio")}
                       </button>
                       <button onClick={() => setChangeTarget(null)} disabled={busy} className="px-4 py-2 rounded-lg border border-line text-sm font-semibold hover:bg-sand disabled:opacity-50">
@@ -1312,16 +1330,10 @@ export default function PanelView() {
                     : "Mantendrás el acceso hasta el final del período pagado. Pero quizá no hace falta cancelar: mira estas alternativas."}
                 </p>
                 <div className="mt-4 space-y-2">
-                  {u.plan === "PRO" && (
-                    <button onClick={() => { setRetentionOpen(false); setChangeTarget("PREMIUM"); }} className="w-full text-left rounded-xl border border-line hover:bg-sand p-3">
-                      <p className="text-sm font-bold">{locale === "ca" ? "Et passes a Premium i estalvies 12 €/mes (144 €/any)" : "Pásate a Premium y ahorras 12 €/mes (144 €/año)"}</p>
-                      <p className="text-xs text-stone">{locale === "ca" ? "Mateixos informes PDF municipals, consultes il·limitades, sense naves industrials." : "Mismos informes PDF municipales, consultas ilimitadas, sin naves industriales."}</p>
-                    </button>
-                  )}
-                  {u.plan === "PREMIUM" && (
-                    <button onClick={() => { setRetentionOpen(false); setChangeTarget("PRO"); }} className="w-full text-left rounded-xl border border-line hover:bg-sand p-3">
-                      <p className="text-sm font-bold">{locale === "ca" ? "Prova Pro·Agents (pots tornar a Premium quan vulguis)" : "Prueba Pro·Agentes (puedes volver a Premium cuando quieras)"}</p>
-                      <p className="text-xs text-stone">{locale === "ca" ? "Si necessites CSV, PDF d'edifici i naus industrials. El canvi es prorrateja amb Stripe." : "Si necesitas CSV, PDF de edificio y naves industriales. El cambio se prorratea con Stripe."}</p>
+                  {u.plan === "PRO" && plan.billingInterval !== "year" && plansCfgMod?.proAgents.annual.available && (
+                    <button onClick={() => { setRetentionOpen(false); setChangeTarget("PRO_YEAR"); }} className="w-full text-left rounded-xl border border-line hover:bg-sand p-3">
+                      <p className="text-sm font-bold">{locale === "ca" ? "Passa a la modalitat anual i estalvia l'equivalent a 2 mesos (59,80 €/any)" : "Pasa a la modalidad anual y ahorra el equivalente a 2 meses (59,80 €/año)"}</p>
+                      <p className="text-xs text-stone">{locale === "ca" ? "El mateix Pro Agents amb prorrateig automàtic de Stripe, sense perdre res." : "El mismo Pro Agents con prorrateo automático de Stripe, sin perder nada."}</p>
                     </button>
                   )}
                   <button onClick={openPortal} disabled={busy} className="w-full text-left rounded-xl border border-line hover:bg-sand p-3">
@@ -1330,7 +1342,7 @@ export default function PanelView() {
                   </button>
                   <button onClick={() => { setRetentionOpen(false); navigate("/preus"); }} className="w-full text-left rounded-xl border border-line hover:bg-sand p-3">
                     <p className="text-sm font-bold">{locale === "ca" ? "Revisar què inclou cada pla" : "Revisar qué incluye cada plan"}</p>
-                    <p className="text-xs text-stone">{locale === "ca" ? "Comparació completa de Premium i Pro·Agents." : "Comparación completa de Premium y Pro·Agentes."}</p>
+                    <p className="text-xs text-stone">{locale === "ca" ? "Comparació completa del Gratuït i Pro Agents, amb preguntes freqüents." : "Comparación completa del Gratuito y Pro Agents, con preguntas frecuentes."}</p>
                   </button>
                 </div>
                 <div className="mt-5 border-t border-line pt-4">
@@ -1524,7 +1536,7 @@ export default function PanelView() {
             </div>
           )}
           {/* v24 — resum mensual de preferits per correu (opt-in, només plans de pagament) */}
-          {(u.plan === "PREMIUM" || u.plan === "PRO") && (
+          {u.plan === "PRO" && (
             <div className="mt-4 pt-4 border-t border-sand space-y-2">
               <label className="flex items-center gap-2 text-sm font-semibold">
                 <input

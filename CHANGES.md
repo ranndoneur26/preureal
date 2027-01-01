@@ -2,6 +2,110 @@
 
 Data: 2026-11-03 · Base: v0.5.0 (v9) + alineació d'arquitectura + Fase 1 completa
 
+## v91 · UNIFICACIÓ DE PLANS: Free + Pro Agents (desaparició de Premium) — 2027-01-02
+
+Execució del prompt maestro d'unificació (FASE 1 auditoria + FASE 2 arquitectura
++ FASE 3a/3b implementació + FASE 4 migració), aprovat per Marc 2027-01-02 amb
+tres decisions: «adelante con las decisiones» (Estrategia B recomanada, dedup
+PDF P2, gate comparacions P8, preus 29,90/299 +IVA), «la Fase Free mantener 7
+dias» (P3: l'historial del Gratuït es conserva TAL QUAL, sense tope de 3) i
+«reactivar PDFedifici» (P9). El pla Premium desapareix com a modalitat comercial
+i de permisos; tot el seu valor funcional ja era subconjunt de Pro («Tot el de
+Premium», primer bullet publicat de Pro), de manera que cap usuari perd res i
+els antics Premium GUANYEN CSV, 30 PDFs i l'Observatori complet.
+
+- **Nucli a 2 planes**: `PlanId = FREE | PRO` ( unions + `PLANS` + `PLAN_RANK`
+  {FREE:0, PRO:1} + planName «Pro Agents» ca=es). `normalizePlan()` PURA és
+  l'ÚNIC lloc on el valor de dades «PREMIUM» segueix existint (transició
+  documentada: el llegeix com a PRO a cada punt — JWT antics, User/Subscription
+  llegits, payloads de clients antics — mai ningú cau a FREE). Criteri de
+  tancament complert: 0 referències comercials i 0 unions de tipus amb PREMIUM.
+- **Stripe (R3)**: `planFromPriceId()` mapeja TOTS els price IDs coneguts
+  (mensual nou 29,90 · anual nou 299 · PRO actual 24,99 de fidelitat · legacy
+  STRIPE_PRICE_PRO/PREMIUM · Premium històric 8,99) a PRO: la renovació d'un
+  migrat mai el degrada. `checkoutPriceForInterval()` PURA tria el price per
+  MODALITAT amb fallback al vigent (mensual) i sense fallback (anual): el
+  checkout funciona a producció ABANS que Marc creï els preus nous i puja sol
+  en aparèixer les variables d'entorn. Checkout: `{plan:"PRO", interval:
+  "month"|"year"}` amb metadata interval; target PREMIUM antic → normalitzat
+  a PRO amb event CHECKOUT_PREMIUM_NORMALIZED (cap client antic trencat).
+- **Canvi de modalitat**: /api/subscription/change accepta `targetPlan:
+  "PRO"|"FREE" + interval` — PRO-month ⇄ PRO-year transforma la subscripció
+  amb `subscriptions.update` + prorrateig (mode STRIPE_PRORATED_MODALITY); la
+  UI del panell (Facturació) ofereix el canvi i el flux de retenció proposa
+  l'anual (58,80 €/any d'estalvi) en comptes de baixar a Premium.
+- **P2 — dedup d'informes PDF**: quota mensual = INFORMES DISTINCTS. Clau per
+  entitat `PDF_REPORT:municipi:CODE` / `PDF_REPORT:edifici:ID` (pdfUsageKey);
+  la descàrrega repetida del MATEIX informe incrementa el comptador d'aquella
+  fila però NO consumeix quota nova (verify QA: 2 descàrregues BCN = 1 informe;
+  adems el comptatge v34 per files sempre havia estat coherent amb la clau
+  única). Fix incidental del comptador: el límit ara es compara contra el
+  compte de files PDF_REPORT* (startsWith), que és el nombre real d'informes.
+- **P8 — comparacions desades**: nou flag `comparacionsGuardades` (FREE false,
+  PRO true, admin-configurable) + gate al POST /api/comparisons (403
+  PLAN_REQUIRED plan PRO). GET/DELETE de les pròpies es mantenen oberts (les
+  dades mai queden segrestades).
+- **R5+P6 — MRR per subscripció i per modalitat**: `subscriptionMrrEur()` PURA
+  (price ID conegut + interval → import; anual /12; fallback al llista) — els
+  subscriptors de 24,99 mai es sobreestimen amb el llista nou 29,90; admin
+  mostra `mrrByInterval` {monthly, annual} i el diagnòstic `legacyPremium`
+  (0 esperat post-migració).
+- **Frontend**: PricingView a 2 targetes amb selector Mensual/Anual (29,90 €
+  ↔ 299 € «2 mesos de regal»), nota «Els preus no inclouen IVA», FAQ honesta
+  de 7 entrades ca/es (declara PENDENTS el PDF de valoració/comparatiu P4 i
+  els umbrales configurables P1 — regla 15: mai simular) i cap rastre de
+  Premium; els preus i la disponibilitat de modalitats venen de /api/plans
+  (mateixa font que el checkout: el que es mostra és el que es cobra). MapView,
+  ComparadorView, ValuationPanel, OnboardingTour, GuiaView i paywalls amb
+  «Pro Agents» ca/es. PanelView: nom del pla, secció «Canviar de pla o
+  modalitat» i retenció reescrites. AdminView: editor de 2 plans + MRR
+  desglossat. welcomeMail sense Premium amb el preu efectiu PRO.
+- **Crons (R4)**: filtres `plan IN (PREMIUM, PRO)` mantinguts DELIBERADAMENT
+  inclusius durant la transició (cap usuari silenciat); el webhook deriva
+  qualsevol checkout de subscripció a PRO.
+- **MIGRACIÓ 20270102120000** (l'única sentència de dades, Estrategia B
+  aprovada; idempotent; 100% dades, CAP DDL — complert el «no toquis la BD»
+  estructural): INSERT Event 'migration-v91-unificacio-plans' amb els IDs
+  capturats ABANS del canvi (reversibilitat REAL: el rollback només retorna a
+  PREMIUM els IDs registrats, mai toca els PRO de sempre — bug de tipus
+  jsonb corregit gràcies al QA contra PG real) + UPDATE User PREMIUM→PRO +
+  merge additiu '{"pdfEdifici": true}' a la fila PRO de PlanSetting
+  (REACTIVACIÓ demanada per Marc; a producció la fila tenia la
+  sobreescriptura false). Subscriptions i priceEur intactes; fila PREMIUM de
+  PlanSetting arxivada (inabastable per l'app de 2 plans).
+- **Tests**: matriu CI a 34 fitxers amb `unificacio_v91` NOU (44 tests: U1
+  normalizePlan · U2 planFromPriceId per price · U3 checkoutPriceForInterval
+  · U4 estat sense isPremium · U5 pdfUsageKey · U6 MRR · U7 welcomeMail · U8
+  migració (red lines: cap DDL, cap toc a Subscription ni priceEur) · U9
+  cablejament de rutes · U10 FREE 7 dies). REESCRIPTS (mai desactivats):
+  plans_fase1 (i18n v91: 2 targetes, FAQ, cap clau premium), plans_fase2
+  (contracte Pro Agents: 12 bullets, modalitats, IVA, gates PRO), unit (2
+  plans + comparacionsGuardades), observatori_f2/d3d4 (FREE en comptes de
+  FREE+PREMIUM), fase4_test/audit_test_plan_change (scripts QA al nou
+  contracte). ci.yml: +unificacio_v91 i filtre de branches arreglat [main].
+
+QA REAL contra PG local (migracions + seed 947 municipis): **BD 18/18** (2
+usuaris PREMIUM→PRO capturats amb IDs, FREE intacte, merge pdfEdifici additiu,
+idempotència de reexecució, rollback quirúrgic, syncUserPlan llegeix
+Subscription PREMIUM com a PRO) · **HTTP 25/25** (2 plans + modalitats amb
+fallback CURRENT, preu efectiu del servidor, P8 403 PRO, checkout DEMO PRO +
+normalització PREMIUM + BAD_PLAN, canvi modalitat, baixa, PDF dedup BCN 2
+descàrregues = 1 fila usageCount 2, i18n FAQ simètric, 0 «Activa Premium») ·
+**navegador 19/19** contra build de producció (2 targetes, 29,90/299 amb
+selector funcional i «2 mesos de regal», +IVA, FAQ 7 preguntes amb P4/P1
+declarats pendents, CTA anònim → registre, mòbil 390x844 sense overflow, 0
+consola). Gates: prisma generate + tsc 0 · eslint 0 · check_repo ✓ · matriu
+34/34 fitxers 0 fail · audit 1 moderate preexistent sota el llindar high ·
+next build ✓. CAP canvi d'esquema ni de rutes (109 rutes i dispatcher
+INTACTES); menú/auth/dependències INTACTES.
+
+Pendent de Marc (accions externes, cap codi): crear a Stripe els preus nous
+29,90/299 i copiar els Price IDs a Vercel (STRIPE_PRO_AGENTS_MONTHLY_PRICE_ID
+/ _ANNUAL_PRICE_ID — la pàgina de preus hi puja SOLA quan apareguin), decidir
+Stripe Tax/IVA, comunicar el canvi als subscriptors Premium (cap canvi de
+cobrament sense acceptació) i treure el mode manteniment quan ho vulgui
+publicar.
+
 ## v90 · fix Idescat: censph retirat → censh (cens d'habitatges) — 2027-01-02
 
 Manteniment d'infraestructura de dades. Diagnòstic 2027-01-01 (verificat contra

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireVerifiedUser, isEmailNotVerifiedError } from "@/lib/auth";
-import { getPlanSettings } from "@/lib/plans";
+import { getPlanSettings, normalizePlan } from "@/lib/plans";
 import { rateLimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/security";
 import { getEdificiEstimacio, isGeoNotReady } from "@/lib/geo";
@@ -29,9 +29,9 @@ export async function GET(req: Request) {
     }
     return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   }
-  const plan = (user.plan as "FREE" | "PREMIUM" | "PRO") || "FREE";
+  const plan = normalizePlan(user.plan);
   if (plan === "FREE") {
-    return NextResponse.json({ error: "PLAN_REQUIRED", plan: "PREMIUM" }, { status: 403 });
+    return NextResponse.json({ error: "PLAN_REQUIRED", plan: "PRO" }, { status: 403 });
   }
 
   const refcat = new URL(req.url).searchParams.get("refcat") || "";

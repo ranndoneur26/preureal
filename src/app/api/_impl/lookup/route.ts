@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { Building } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
-import { getPlanSettings } from "@/lib/plans";
+import { getPlanSettings, normalizePlan } from "@/lib/plans";
 import { rateLimit } from "@/lib/rate-limit";
 import { clientIp, hashIp, maskEmail } from "@/lib/security";
 import { fetchParcelAt, resolveMunicipalityCode } from "@/lib/icgc";
@@ -90,7 +90,7 @@ export async function POST(req: Request) {
   //    CONFLICT DO UPDATE ... WHERE) i UNIFICADA: SubscriptionUsage és l'única
   //    font del comptador (SearchLog queda per a historial/auditoria). Amb el
   //    count() previ, dues peticions paral·leles podien passar totes dues.
-  const plan = (session.plan as "FREE" | "PREMIUM" | "PRO") || "FREE";
+  const plan = normalizePlan(session.plan);
   const limit = (await getPlanSettings())[plan].quotaMonth;
   const quota = await consumeDetailQuery(session.id, limit);
   if (!quota.ok) {

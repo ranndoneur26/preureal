@@ -74,9 +74,10 @@ export async function POST(req: Request) {
   // v21: EN PARAL·LEL (Promise.allSettled) — abans anaven en sèrie i si el
   // primer consumia el temps reservat (maxDuration 60), el segon no sortia.
   after(async () => {
-    // v23 — preu eficaç de la configuració de plans (mai hardcodejat)
+    // v23/v91 — preu eficaç de la configuració de plans (mai hardcodejat);
+    // amb la unificació el pla de pagament és PRO (Pro Agents)
     const planSettings = await getPlanSettings();
-    const mail = welcomeMail(name, locale, planSettings.PREMIUM.priceEur);
+    const mail = welcomeMail(name, locale, planSettings.PRO.priceEur);
     const vmail = verifyMail(token, locale);
     await Promise.allSettled([
       sendMail({ to: email, subject: mail.subject, html: mail.html, type: "WELCOME", userId: user.id }),

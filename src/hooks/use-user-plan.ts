@@ -11,20 +11,19 @@ import { useCallback, useEffect, useState } from "react";
  * encàrrec). El frontend es refresca amb `refresh()` després de qualsevol
  * acció que canvii la suscripció (checkout, cancelar, reactivar...).
  *
- * Camps retornats (exactament els del encàrrec): planType, subscriptionStatus,
- * isFree, isPremium, isProAgents, hasPremiumAccess, hasProAgentsAccess,
- * currentPeriodEnd, cancelAtPeriodEnd, subscriptionCount,
- * monthlyDetailedQueriesUsed, loading.
+ * v91 (unificació): dos plans — FREE i PRO (Pro Agents). Els camps
+ * isPremium/hasPremiumAccess desapareixen (Premium ja no és cap pla);
+ * s'hi afegeix billingInterval (modalitat mensual/anual de la subscripció
+ * vigent, per al flux de canvi de modalitat de Facturació).
  */
 
 export interface UserPlanState {
-  planType: "free" | "premium" | "pro_agents";
+  planType: "free" | "pro_agents";
   subscriptionStatus: string;
   isFree: boolean;
-  isPremium: boolean;
   isProAgents: boolean;
-  hasPremiumAccess: boolean;
   hasProAgentsAccess: boolean;
+  billingInterval: "month" | "year" | null;
   currentPeriodStart: string | null;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
@@ -38,10 +37,9 @@ const DEFAULT_STATE: UserPlanState = {
   planType: "free",
   subscriptionStatus: "free",
   isFree: true,
-  isPremium: false,
   isProAgents: false,
-  hasPremiumAccess: false,
   hasProAgentsAccess: false,
+  billingInterval: null,
   currentPeriodStart: null,
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,

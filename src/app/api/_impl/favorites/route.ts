@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireVerifiedUser, isEmailNotVerifiedError } from "@/lib/auth";
-import { planAllows, observatoriLimitsForPlan } from "@/lib/plans";
+import { planAllows, observatoriLimitsForPlan, normalizePlan } from "@/lib/plans";
 import { rateLimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/security";
 
@@ -29,9 +29,9 @@ export async function GET() {
   }
   // v23 — el docblock ja deia "Requereix planAllows(preferits)" però GET no el
   // comprovava (només POST): un usuari FREE podia LLEGIR preferits via API.
-  const plan = (user.plan as "FREE" | "PREMIUM" | "PRO") || "FREE";
+  const plan = normalizePlan(user.plan);
   if (!(await planAllows(plan, "preferits"))) {
-    return NextResponse.json({ error: "PLAN_REQUIRED", plan: "PREMIUM" }, { status: 403 });
+    return NextResponse.json({ error: "PLAN_REQUIRED", plan: "PRO" }, { status: 403 });
   }
   const favorites = await db.favorite.findMany({
     where: { userId: user.id },
@@ -55,9 +55,9 @@ export async function POST(req: Request) {
   const rl = await rateLimit(`fav:${user.id}:${ip}`, 30, 60_000);
   if (!rl.ok) return NextResponse.json({ error: "TOO_MANY" }, { status: 429 });
 
-  const plan = (user.plan as "FREE" | "PREMIUM" | "PRO") || "FREE";
+  const plan = normalizePlan(user.plan);
   if (!(await planAllows(plan, "preferits"))) {
-    return NextResponse.json({ error: "PLAN_REQUIRED", plan: "PREMIUM" }, { status: 403 });
+    return NextResponse.json({ error: "PLAN_REQUIRED", plan: "PRO" }, { status: 403 });
   }
 
   const body = await req.json().catch(() => null);
@@ -138,9 +138,9 @@ export async function PATCH(req: Request) {
   const rl = await rateLimit(`fav-alert:${user.id}`, 30, 60_000);
   if (!rl.ok) return NextResponse.json({ error: "TOO_MANY" }, { status: 429 });
 
-  const plan = (user.plan as "FREE" | "PREMIUM" | "PRO") || "FREE";
+  const plan = normalizePlan(user.plan);
   if (!(await planAllows(plan, "preferits"))) {
-    return NextResponse.json({ error: "PLAN_REQUIRED", plan: "PREMIUM" }, { status: 403 });
+    return NextResponse.json({ error: "PLAN_REQUIRED", plan: "PRO" }, { status: 403 });
   }
 
   const body = await req.json().catch(() => null);

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthUser } from "@/lib/auth";
-import { planAllows, type PlanId } from "@/lib/plans";
+import { planAllows, normalizePlan } from "@/lib/plans";
 import { rateLimit } from "@/lib/rate-limit";
 import { getMuniIndicators } from "@/lib/indicators-data";
 import { gateIndicators } from "@/lib/indicators-gating";
@@ -12,7 +12,7 @@ import { gateIndicators } from "@/lib/indicators-gating";
  * comparador. La decisió FREE/Premium SEMPRE al servidor (Taula 8):
  *  - FREE: mediana municipal de referència + teaser de disponibilitat;
  *    cap dada premium surt de l'API.
- *  - PREMIUM/PRO: banda P25/mediana/P75 + posició del preu + IPVA + renda
+ *  - PRO: banda P25/mediana/P75 + posició del preu + IPVA + renda
  *    + esforç econòmic + deltas territorials (segons flags del pla).
  *
  * Autenticació amb correu verificat (mateix criteri que /api/lookup) i
@@ -47,7 +47,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<Record<string
     return NextResponse.json({ error: "MUNICIPALITY_NOT_FOUND" }, { status: 404 });
   }
 
-  const plan = (session.plan as PlanId) || "FREE";
+  const plan = normalizePlan(session.plan);
   const [referenciaAmpliada, indicadorsTerritorials, evolucioTemporal, comparativaTerritorial] = await Promise.all([
     planAllows(plan, "referenciaAmpliada"),
     planAllows(plan, "indicadorsTerritorials"),

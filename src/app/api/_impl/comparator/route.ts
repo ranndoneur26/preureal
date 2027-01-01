@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/security";
-import { getPlanSettings, planAllows, type PlanId } from "@/lib/plans";
+import { getPlanSettings, planAllows, normalizePlan, type PlanId } from "@/lib/plans";
 import { getMuniIndicators } from "@/lib/indicators-data";
 import { getCommunitySummary } from "@/lib/reports-summary";
 import { getDemografiaSummary } from "@/lib/demografia";
@@ -22,10 +22,9 @@ export async function POST(req: Request) {
   if (!rl.ok) return NextResponse.json({ error: "TOO_MANY" }, { status: 429 });
 
   const body = await req.json().catch(() => null);
-  // v25 — límit d'entitats per consulta segons el pla: gratuït 2, Premium i Pro 6.
+  // v25/v91 — límit d'entitats per consulta segons el pla: gratuït 2, Pro 6.
   // El pla efectiu el decideix sempre el servidor (mai el client).
-  const rawPlan = String(user?.plan || "FREE");
-  const planId: PlanId = rawPlan === "PREMIUM" || rawPlan === "PRO" ? rawPlan : "FREE";
+  const planId: PlanId = normalizePlan(String(user?.plan || "FREE"));
   const maxEntities = Math.max(2, (await getPlanSettings())[planId].comparatorMax || 2);
   const raw = Array.isArray(body?.entities) ? body.entities : null;
   if (!raw || raw.length < 2) {

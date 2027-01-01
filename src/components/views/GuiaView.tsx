@@ -134,7 +134,7 @@ const S = {
       { t: "DOGC — diari oficial de la Generalitat", u: "https://dogc.gencat.cat/" },
     ],
     consultorNote:
-      "És raonable el preu que et demanen? Amb Premium pots veure la banda de referència P25–P75, la posició del teu preu i l'esforç econòmic del municipi amb dades oficials.",
+      "És raonable el preu que et demanen? Amb Pro Agents pots veure la banda de referència P25–P75, la posició del teu preu i l'esforç econòmic del municipi amb dades oficials.",
     consultorCta: "Veure les referències oficials (mapa)",
     // v45 — noves funcions explicades fàcil (analitzador d'una vivenda + anàlisi del mercat)
     novaT: "Noves funcions: analitza abans de signar",
@@ -246,7 +246,7 @@ const S = {
       { t: "DOGC — diario oficial de la Generalitat", u: "https://dogc.gencat.cat/" },
     ],
     consultorNote:
-      "¿Es razonable el precio que te piden? Con Premium puedes ver la banda de referencia P25–P75, la posición de tu precio y el esfuerzo económico del municipio con datos oficiales.",
+      "¿Es razonable el precio que te piden? Con Pro Agents puedes ver la banda de referencia P25–P75, la posición de tu precio y el esfuerzo económico del municipio con datos oficiales.",
     consultorCta: "Ver las referencias oficiales (mapa)",
     // v45 — funciones nuevas explicadas de forma sencilla (analizador + análisis de mercado)
     novaT: "Funciones nuevas: analiza antes de firmar",

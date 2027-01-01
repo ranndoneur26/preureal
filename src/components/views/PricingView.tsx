@@ -2,18 +2,28 @@
 
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/app-context";
-import { Check, Flame, Sparkles, Building2, AlertCircle } from "lucide-react";
+import { Check, Sparkles, Building2, AlertCircle, ChevronDown } from "lucide-react";
 import ReportsShopSection from "@/components/views/ReportsShopSection";
+
+/** Config que torna /api/plans (v91): dos plans + modalitats de PRO. */
+interface PlansCfg {
+  plans: { id: "FREE" | "PRO"; name: string; priceEur: number; quotaMonth: number; features: Record<string, boolean> }[];
+  proAgents: {
+    monthly: { available: boolean; priceEur: number };
+    annual: { available: boolean; priceEur: number | null };
+  };
+}
 
 export default function PricingView() {
   const { t, auth, navigate, locale } = useApp();
   const [demoMode, setDemoMode] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  // v23 — unificació de preus: els preus efectius venen del servidor
-  // (/api/plans = mateixa font que checkout, rebuts i MRR d'admin). Si no
-  // carrega, es mostren els textos i18n per defecte (mai pàgina trencada).
-  const [cfg, setCfg] = useState<Record<"FREE" | "PREMIUM" | "PRO", { priceEur: number } | null> | null>(null);
+  // v23/v91 — preus i MODALITATS efectives des del servidor (/api/plans és la
+  // mateixa font que checkoutPriceForInterval del checkout: el que es mostra
+  // és exactament el que es cobra). Si no carrega, textos i18n per defecte.
+  const [cfg, setCfg] = useState<PlansCfg | null>(null);
+  const [interval, setInterval] = useState<"month" | "year">("month");
 
   useEffect(() => {
     fetch("/api/health")
@@ -24,32 +34,35 @@ export default function PricingView() {
       .catch(() => {});
     fetch("/api/plans")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.plans) {
-          const map: Record<string, { priceEur: number }> = {};
-          for (const p of d.plans) map[p.id] = p;
-          setCfg(map as Record<"FREE" | "PREMIUM" | "PRO", { priceEur: number } | null>);
-        }
+      .then((d: PlansCfg | null) => {
+        if (d?.plans) setCfg(d);
       })
       .catch(() => {});
   }, []);
 
   const fmtEur = (eur: number) => `${eur.toFixed(2).replace(".", ",")} €`;
-  const priceFree = cfg?.FREE ? fmtEur(cfg.FREE.priceEur) : t.plans.free.price;
-  const pricePremium = cfg?.PREMIUM ? fmtEur(cfg.PREMIUM.priceEur) : t.plans.premium.price;
-  const pricePro = cfg?.PRO ? fmtEur(cfg.PRO.priceEur) : t.plans.pro.price;
+  const priceFree = cfg ? fmtEur(cfg.plans.find((p) => p.id === "FREE")?.priceEur ?? 0) : t.plans.free.price;
+  const proMonthly = cfg?.proAgents.monthly.priceEur ?? 29.9;
+  const annualAvailable = cfg?.proAgents.annual.available ?? true;
+  const pricePro =
+    interval === "year" && annualAvailable
+      ? fmtEur(cfg?.proAgents.annual.priceEur ?? 299)
+      : cfg
+        ? fmtEur(proMonthly)
+        : t.plans.pro.price;
+  const perPro = interval === "year" && annualAvailable ? t.plans.modalitats.anual : t.plans.pro.per;
 
-  const checkout = async (plan: "PREMIUM" | "PRO") => {
+  const checkout = async (planInterval: "month" | "year") => {
     if (!auth.user) {
       navigate("/registre");
       return;
     }
-    setBusy(plan);
+    setBusy(planInterval);
     try {
       const res = await fetch("/api/stripe/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan }),
+        body: JSON.stringify({ plan: "PRO", interval: planInterval }),
       });
       const d = await res.json();
       if (d.ok && d.mode === "STRIPE" && d.url) {
@@ -58,12 +71,12 @@ export default function PricingView() {
         await auth.refresh();
         setNotice(d.message);
       } else if (d.error === "ALREADY_SUBSCRIBED") {
-        // v31: en vez de un callejón sin salida, señalamos el nuevo flujo de cambio de plan
+        // v31: en vez de un callejón sin salida, señalamos el flujo de cambio
         setNotice(
           (d.message || d.error) +
             (locale === "ca"
-              ? " També pots canviar de pla des de El meu compte → Facturació."
-              : " También puedes cambiar de plan desde Mi cuenta → Facturación."),
+              ? " També pots canviar de modalitat des de El meu compte → Facturació."
+              : " También puedes cambiar de modalidad desde Mi cuenta → Facturación."),
         );
       } else {
         setNotice(d.message || d.error);
@@ -75,7 +88,7 @@ export default function PricingView() {
     }
   };
 
-  const currentPlan = auth.user?.plan || "FREE";
+  const currentPlan = auth.user?.plan === "PRO" ? "PRO" : "FREE";
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-14 w-full">
@@ -97,8 +110,8 @@ export default function PricingView() {
         </div>
       )}
 
-      <div className="mt-10 grid md:grid-cols-3 gap-5 items-stretch">
-        {/* FREE — v45: les 3 consultes/mes destaquen en negreta (són el límit del pla gratuït) */}
+      <div className="mt-10 grid md:grid-cols-2 gap-5 items-stretch max-w-4xl mx-auto">
+        {/* FREE — v45: les 3 consultes/mes destaquen en negreta */}
         <PlanCard
           name={t.plans.free.name}
           price={priceFree}
@@ -107,68 +120,92 @@ export default function PricingView() {
           onCta={currentPlan === "FREE" ? undefined : () => navigate("/mapa")}
           feats={t.plans.free.feats}
           boldFeats={[1]}
-          // FASE 1 (plans migració) — punts nous marcats amb badge, mai substituint res
-          nouLabel={locale === "ca" ? "Nou" : "Nuevo"}
-          nouFeats={t.plans.free.featsNou}
           links={[{ at: 5, to: "/analitza", label: locale === "ca" ? "Obre l'eina Consulta" : "Abrir la herramienta Consulta" }]}
           onNavigate={navigate}
         />
-        {/* PREMIUM */}
+        {/* PRO AGENTS — v91: única modalitat de pagament, amb selector mensual/anual */}
         <PlanCard
           highlight
-          popular={t.plans.premium.popular}
-          name={t.plans.premium.name}
-          price={pricePremium}
-          per={t.plans.premium.per}
-          cta={currentPlan === "PREMIUM" ? (locale === "ca" ? "Pla actual" : "Plan actual") : t.plans.premium.cta}
-          onCta={currentPlan === "PREMIUM" ? undefined : () => checkout("PREMIUM")}
-          feats={t.plans.premium.feats}
-          busy={busy === "PREMIUM"}
-          // FASE 2 (plans migració) — 4 punts nous amb badge «Nou» (els 7
-          // publicats es conserven LITERALMENT als índexs 0–6)
-          nouLabel={locale === "ca" ? "Nou" : "Nuevo"}
-          nouFeats={t.plans.premium.featsNou}
-          links={[{ at: 9, to: "/panell?tab=alertes", label: locale === "ca" ? "Gestiona les alertes al panell" : "Gestiona las alertas en el panel" }]}
-          onNavigate={navigate}
-        />
-        {/* PRO */}
-        <PlanCard
+          popular={t.plans.pro.popular}
           name={t.plans.pro.name}
           price={pricePro}
-          per={t.plans.pro.per}
+          per={perPro}
           cta={currentPlan === "PRO" ? (locale === "ca" ? "Pla actual" : "Plan actual") : t.plans.pro.cta}
-          onCta={currentPlan === "PRO" ? undefined : () => checkout("PRO")}
+          onCta={currentPlan === "PRO" ? undefined : () => checkout(interval)}
           feats={t.plans.pro.feats}
-          busy={busy === "PRO"}
+          busy={busy === interval}
           icon={<Building2 className="w-4 h-4" />}
+          ivaNote={t.plans.ivaNote}
+          modalitats={
+            annualAvailable ? (
+              <div className="mt-3 flex rounded-lg border border-white/30 overflow-hidden text-xs font-bold">
+                <button
+                  onClick={() => setInterval("month")}
+                  className={`flex-1 py-1.5 transition-colors ${interval === "month" ? "bg-white text-pine" : "text-white/80 hover:bg-white/10"}`}
+                >
+                  {locale === "ca" ? "Mensual" : "Mensual"}
+                </button>
+                <button
+                  onClick={() => setInterval("year")}
+                  className={`flex-1 py-1.5 transition-colors ${interval === "year" ? "bg-white text-pine" : "text-white/80 hover:bg-white/10"}`}
+                >
+                  {locale === "ca" ? "Anual" : "Anual"}
+                </button>
+              </div>
+            ) : null
+          }
+          anualEconomia={interval === "year" && annualAvailable ? t.plans.modalitats.anualEconomia : null}
         />
       </div>
+
+      {/* v91 — nota de canvi de modalitat sota les targetes */}
+      {annualAvailable && (
+        <p className="mt-4 text-center text-xs text-stone">{t.plans.modalitats.canvi}</p>
+      )}
 
       {/* v38.8 — informes individuals de pagament únic (Stripe mode payment) */}
       <ReportsShopSection />
 
+      {/* v91 — FAQ honesta (P4/P1 declarats com a pendents, mai simulats) */}
+      <div className="mt-12 max-w-3xl mx-auto">
+        <h2 className="text-xl font-bold text-pine mb-4 text-center">
+          {locale === "ca" ? "Preguntes freqüents" : "Preguntas frecuentes"}
+        </h2>
+        <div className="space-y-2">
+          {t.plans.faq.map((f, i) => (
+            <details key={i} className="group rounded-xl border border-line bg-card px-4 py-3">
+              <summary className="flex items-center justify-between cursor-pointer list-none font-semibold text-sm text-pine">
+                {f.q}
+                <ChevronDown className="w-4 h-4 shrink-0 ml-2 transition-transform group-open:rotate-180" />
+              </summary>
+              <p className="mt-2 text-sm text-moss leading-relaxed">{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+
       <div className="mt-10 text-center text-xs text-stone max-w-xl mx-auto leading-relaxed">
         {locale === "ca"
-          ? "La subscripció es gestiona amb Stripe (pagaments xifrats). Pots cancel·lar quan vulguis. Els preus inclouen IVA si escau."
-          : "La suscripción se gestiona con Stripe (pagos cifrados). Puedes cancelar cuando quieras. Los precios incluyen IVA si procede."}
+          ? "La subscripció es gestiona amb Stripe (pagaments xifrats) i la pots cancel·lar quan vulguis des del teu panell. Els preus no inclouen IVA."
+          : "La suscripción se gestiona con Stripe (pagos cifrados) y puedes cancelarla cuando quieras desde tu panel. Los precios no incluyen IVA."}
       </div>
     </div>
   );
 }
 
 function PlanCard({
-  name, price, per, cta, onCta, feats, highlight, popular, busy, icon, boldFeats, nouLabel, nouFeats, links, onNavigate,
+  name, price, per, cta, onCta, feats, highlight, popular, busy, icon, boldFeats, links, onNavigate, ivaNote, modalitats, anualEconomia,
 }: {
   name: string; price: string; per: string; cta: string;
   onCta?: () => void; feats: readonly string[];
   highlight?: boolean; popular?: string; busy?: boolean; icon?: React.ReactNode;
   /** v45: índexs de feats que es mostren en negreta (p. ex. el límit de consultes) */
   boldFeats?: number[];
-  /** FASE 1 (plans migració): punts afegits (índexs) que es marquen amb un badge «Nou»;
-   *  els textos existents es conserven LITERALMENT (mai es reescriuen). */
-  nouLabel?: string;
-  nouFeats?: readonly number[];
-  /** FASE 1: enllaç inline dins d'un bullet (p. ex. el checklist A–D → eina Consulta). */
+  /** v91: nota «+ IVA» sota el preu i selector de modalitat (PRO) */
+  ivaNote?: string;
+  modalitats?: React.ReactNode;
+  anualEconomia?: string | null;
+  /** Enllaç inline dins d'un bullet (p. ex. el checklist A–D → eina Consulta). */
   links?: readonly { at: number; to: string; label: string }[];
   onNavigate?: (to: string) => void;
 }) {
@@ -194,19 +231,16 @@ function PlanCard({
         <span className={`text-4xl font-black ${highlight ? "text-white" : "text-pine"}`}>{price}</span>
         <span className={`text-sm mb-1.5 ${highlight ? "text-white/70" : "text-stone"}`}>{per}</span>
       </div>
+      {ivaNote && highlight && <div className="text-[11px] text-white/70 -mt-1">{ivaNote}</div>}
+      {anualEconomia && highlight && (
+        <div className="mt-1 text-[11px] font-bold text-mint">{anualEconomia}</div>
+      )}
+      {modalitats}
       <ul className={`mt-5 space-y-2.5 text-sm flex-1 ${highlight ? "text-white/90" : "text-moss"}`}>
         {feats.map((f, i) => (
           <li key={i} className="flex gap-2 items-start flex-wrap">
             <Check className={`w-4 h-4 mt-0.5 shrink-0 ${highlight ? "text-mint" : "text-green2"}`} />
             {boldFeats?.includes(i) ? <span className="font-bold">{f}</span> : <span>{f}</span>}
-            {nouFeats?.includes(i) && nouLabel && (
-              <span
-                className="shrink-0 rounded-full bg-ambersoft border border-amberline text-ambertext text-[10px] font-bold px-1.5 py-0.5 leading-none"
-                aria-label={nouLabel}
-              >
-                {nouLabel}
-              </span>
-            )}
             {links?.filter((l) => l.at === i).map((l) => (
               <button
                 key={l.to}

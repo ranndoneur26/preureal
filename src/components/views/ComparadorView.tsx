@@ -103,10 +103,10 @@ export default function ComparadorView() {
   // regressió: per defecte es manté la vista de fitxes actual)
   const [mode, setMode] = useState<"fitxes" | "matriu">("fitxes");
 
-  // v25 — límit d'entitats per pla: gratuït 2, Premium i Pro (agents) 6.
+  // v25/v91 — límit d'entitats per pla: gratuït 2, Pro Agents 6.
   // El client el fa servir per a la UX; el límit real l'aplica sempre el servidor.
   const plan = auth.user?.plan;
-  const isPaid = plan === "PREMIUM" || plan === "PRO";
+  const isPaid = plan === "PRO";
   const maxEntities = isPaid ? 6 : 2;
 
   // v24 — enllaç des del panell (/#/comparador?id=...): carrega una comparació
@@ -168,8 +168,8 @@ export default function ComparadorView() {
             ? `Màxim ${maxEntities} municipis per comparació.`
             : `Máximo ${maxEntities} municipios por comparación.`
           : ca
-            ? `Has arribat al màxim del pla gratuït (${maxEntities} municipis). Amb Premium o Pro en pots comparar 6.`
-            : `Has llegado al máximo del plan gratuito (${maxEntities} municipios). Con Premium o Pro puedes comparar 6.`
+            ? `Has arribat al màxim del pla gratuït (${maxEntities} municipis). Amb Pro Agents en pots comparar 6.`
+            : `Has llegado al máximo del plan gratuito (${maxEntities} municipios). Con Pro Agents puedes comparar 6.`
       );
       return;
     }
@@ -194,8 +194,8 @@ export default function ComparadorView() {
         setEntities((prev) => prev.slice(0, d.max));
         setPlanLimitMsg(
           ca
-            ? `El pla gratuït compara fins a ${d.max} municipis per consulta. Amb Premium o Pro en pots comparar 6.`
-            : `El plan gratuito compara hasta ${d.max} municipios por consulta. Con Premium o Pro puedes comparar 6.`
+            ? `El pla gratuït compara fins a ${d.max} municipis per consulta. Amb Pro Agents en pots comparar 6.`
+            : `El plan gratuito compara hasta ${d.max} municipios por consulta. Con Pro Agents puedes comparar 6.`
         );
       }
     } catch {
@@ -264,7 +264,7 @@ export default function ComparadorView() {
 
   const maxRent = result?.results ? Math.max(...result.results.map((r) => r.rentLatest || r.comarcaRefLatest || 0), 1) : 1;
 
-  // v25 — gràfica premium: ordenats del més car al més barat, % vs el més barat
+  // v25 — gràfica de pagament: ordenats del més car al més barat, % vs el més barat
   const withData = result?.results ? result.results.filter((r) => r.rentLatest != null) : [];
   const sortedByRent = [...withData].sort((a, b) => (b.rentLatest || 0) - (a.rentLatest || 0));
   const noData = result?.results ? result.results.filter((r) => r.rentLatest == null) : [];
@@ -282,8 +282,8 @@ export default function ComparadorView() {
       </h1>
       <p className="mt-2 text-sm text-moss">
         {ca
-          ? "Compara municipis amb dades oficials reals (fiances Incasòl): fins a 2 amb el pla gratuït i fins a 6 amb Premium o Pro. Les mitjanes són agregats municipals: no descriuen immobles concrets."
-          : "Compara municipios con datos oficiales reales (fianzas Incasòl): hasta 2 con el plan gratuito y hasta 6 con Premium o Pro. Las medias son agregados municipales: no describen inmuebles concretos."}
+          ? "Compara municipis amb dades oficials reals (fiances Incasòl): fins a 2 amb el pla gratuït i fins a 6 amb Pro Agents. Les mitjanes són agregats municipals: no descriuen immobles concrets."
+          : "Compara municipios con datos oficiales reales (fianzas Incasòl): hasta 2 con el plan gratuito y hasta 6 con Pro Agents. Las medias son agregados municipales: no describen inmuebles concretos."}
       </p>
 
       {/* selector */}
@@ -330,11 +330,11 @@ export default function ComparadorView() {
           <Crown className="w-5 h-5 text-ember3 shrink-0" />
           <p className="text-xs text-amberdark flex-1 min-w-[220px]">
             {ca
-              ? `El pla gratuït compara ${maxEntities} municipis. Amb Premium o Pro compares fins a 6 alhora, amb gràfica avançada i % de diferència detallat.`
-              : `El plan gratuito compara ${maxEntities} municipios. Con Premium o Pro comparas hasta 6 a la vez, con gráfica avanzada y % de diferencia detallado.`}
+              ? `El pla gratuït compara ${maxEntities} municipis. Amb Pro Agents compares fins a 6 alhora, amb gràfica avançada i % de diferència detallat.`
+              : `El plan gratuito compara ${maxEntities} municipios. Con Pro Agents comparas hasta 6 a la vez, con gráfica avanzada y % de diferencia detallado.`}
           </p>
           <button onClick={() => navigate("/preus")} className="px-4 py-2 rounded-xl bg-ember text-white text-xs font-bold hover:bg-ember2">
-            {ca ? "Fes-te Premium" : "Hazte Premium"}
+            {ca ? "Descobreix Pro Agents" : "Descubre Pro Agents"}
           </button>
         </div>
       )}
@@ -483,7 +483,7 @@ export default function ComparadorView() {
                       )}
                       {r.rentLatest == null && r.comarcaRefLatest == null && <span className="text-ember3">{ca ? "sense dades oficials per aquest municipi (no s'inventa)" : "sin datos oficiales para este municipio (no se inventa)"}</span>}
                     </div>
-                    {/* Fase 4 — xips avançats (Premium/Pro: la decisió és del servidor) */}
+                    {/* Fase 4 — xips avançats (Pro: la decisió és del servidor) */}
                     {result.advanced && r.indicators && (r.indicators.effortHogarPct != null || r.indicators.rentaHogar != null || r.indicators.ipvaCatAcum != null) && (
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {r.indicators.rentaHogar != null && (
@@ -574,11 +574,11 @@ export default function ComparadorView() {
               <Crown className="w-5 h-5 text-ember3 shrink-0" />
               <p className="text-xs text-amberdark flex-1 min-w-[220px]">
                 {ca
-                  ? "Amb Premium o Pro: renda mitjana per llar (INE), esforç econòmic i evolució IPVA de cada municipi, directament al comparador."
-                  : "Con Premium o Pro: renta media por hogar (INE), esfuerzo económico y evolución IPVA de cada municipio, directamente en el comparador."}
+                  ? "Amb Pro Agents: renda mitjana per llar (INE), esforç econòmic i evolució IPVA de cada municipi, directament al comparador."
+                  : "Con Pro Agents: renta media por hogar (INE), esfuerzo económico y evolución IPVA de cada municipio, directamente en el comparador."}
               </p>
               <button onClick={() => navigate("/preus")} className="px-4 py-2 rounded-xl bg-ember text-white text-xs font-bold hover:bg-ember2">
-                {ca ? "Fes-te Premium" : "Hazte Premium"}
+                {ca ? "Descobreix Pro Agents" : "Descubre Pro Agents"}
               </button>
             </div>
           )}
@@ -692,8 +692,8 @@ export default function ComparadorView() {
           {!isPaid && (
             <p className="mt-3 text-xs text-stone">
               {ca
-                ? "Amb el pla gratuït compares 2 municipis; amb Premium i Pro, fins a 6 amb indicadors avançats."
-                : "Con el plan gratuito comparas 2 municipios; con Premium y Pro, hasta 6 con indicadores avanzados."}
+                ? "Amb el pla gratuït compares 2 municipis; amb Pro Agents, fins a 6 amb indicadors avançats."
+                : "Con el plan gratuito comparas 2 municipios; con Pro Agents, hasta 6 con indicadores avanzados."}
             </p>
           )}
         </div>
@@ -885,8 +885,8 @@ function ComparatorMatrix({ results, advanced, ca }: { results: ComparatorResult
         <Info className="w-3 h-3 mt-0.5 shrink-0" />
         <span>
           {ca
-            ? "Font: fiances Incasòl (habitatge.gencat.cat), IDESCAT/INE, Cens 2021. Les variables avançades (renda, esforç, IPVA) requereixen Premium o Pro. Renda mensual disponible mitjana per càlcul d'esforç; mai és una taxació oficial."
-            : "Fuente: fianzas Incasòl (habitatge.gencat.cat), IDESCAT/INE, Censo 2021. Las variables avanzadas (renta, esfuerzo, IPVA) requieren Premium o Pro. Renta mensual disponible media para el cálculo de esfuerzo; nunca es una tasación oficial."}
+            ? "Font: fiances Incasòl (habitatge.gencat.cat), IDESCAT/INE, Cens 2021. Les variables avançades (renda, esforç, IPVA) requereixen Pro Agents. Renda mensual disponible mitjana per càlcul d'esforç; mai és una taxació oficial."
+            : "Fuente: fianzas Incasòl (habitatge.gencat.cat), IDESCAT/INE, Censo 2021. Las variables avanzadas (renta, esfuerzo, IPVA) requieren Pro Agents. Renta mensual disponible media para el cálculo de esfuerzo; nunca es una tasación oficial."}
         </span>
       </p>
     </div>

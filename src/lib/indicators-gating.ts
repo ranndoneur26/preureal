@@ -1,20 +1,20 @@
 /**
  * Preureal — Fase 4: gating dels indicadors oficials per pla.
  *
- * La Taula 8 de la proposta defineix el reparte gratuït/Premium:
+ * La Taula 8 de la proposta defineix el reparte gratuït/pagament:
  *  - GRATUÏT: mediana municipal de referència + teaser (avís de que la resta
  *    existeix i està disponible) + guia legal completa.
- *  - PREMIUM/PRO: banda completa P25/mediana/P75 + posició del preu
+ *  - PRO (Pro Agents): banda completa P25/mediana/P75 + posició del preu
  *    (referenciaAmpliada) i IPVA + renda + esforç + deltas territorials
- *    (indicadorsTerritorials).
+ *    (indicadorsTerritorials). v91: amb la unificació, «pagament» = PRO.
  *
- * La decisió SEMPRE al servidor: per a un pla gratuït les dades premium no
+ * La decisió SEMPRE al servidor: per a un pla gratuït les dades de pagament no
  * surten ni una sola vegada de l'API (el client només rep nulls i el teaser).
  * Funcions PURA → testables sense BD.
  */
 import type { MuniIndicators } from "@/lib/indicators";
 
-export type PlanIdLite = "FREE" | "PREMIUM" | "PRO";
+export type PlanIdLite = "FREE" | "PRO";
 
 export interface IndicatorAllowFlags {
   referenciaAmpliada: boolean;
@@ -30,11 +30,11 @@ export interface GatedIndicators {
   medianaMunicipal: { p50: number; n: number; basis: string } | null;
   /** Només FREE: avís de disponibilitat (només quan la dada existeix de debò). */
   teaser: { bandaDisponible: boolean; esforcDisponible: boolean; evolucioDisponible?: boolean; comparativaDisponible?: boolean } | null;
-  /** PREMIUM/PRO amb referenciaAmpliada. */
+  /** PRO amb referenciaAmpliada. */
   bandaCompleta: MuniIndicators["band"];
   posVsMedian: MuniIndicators["posVsMedian"];
   refBand: MuniIndicators["refBand"];
-  /** PREMIUM/PRO amb indicadorsTerritorials. */
+  /** PRO amb indicadorsTerritorials. */
   ipva: MuniIndicators["ipva"] | null;
   renta: MuniIndicators["renta"] | null;
   effort: MuniIndicators["effort"] | null;

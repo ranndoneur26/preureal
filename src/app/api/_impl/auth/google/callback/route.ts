@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import * as crypto from "crypto";
 import { db } from "@/lib/db";
 import { createSession, hashPassword } from "@/lib/auth";
+import { normalizePlan } from "@/lib/plans";
 import { rateLimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/security";
 import { normalizeEmail } from "@/lib/email";
@@ -102,7 +103,7 @@ export async function GET(req: Request) {
     email: user.email,
     tv: user.tokenVersion,
     role: user.role === "ADMIN" ? "ADMIN" : "USER",
-    plan: (user.plan as "FREE" | "PREMIUM" | "PRO") || "FREE",
+    plan: normalizePlan(user.plan),
   });
 
   return NextResponse.redirect(`${base}/#/mapa`);
