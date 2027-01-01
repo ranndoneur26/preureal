@@ -49,7 +49,9 @@ mock.module("@/lib/auth", () => ({
   isEmailNotVerifiedError: () => false,
 }));
 mock.module("@/lib/plans", () => ({
-  getPlanSettings: async () => ({ FREE: {}, PREMIUM: {}, PRO: {} }),
+  getPlanSettings: async () => ({ FREE: {}, PRO: {} }),
+  // v91 (unificació): transició documentada — PREMIUM es llegeix com a PRO
+  normalizePlan: (v: string | null | undefined) => (v === "PRO" || v === "PREMIUM" ? "PRO" : "FREE"),
 }));
 
 const illaRow = {
@@ -132,7 +134,7 @@ describe("v66 — /api/geo/illes (agregat per illa, públic)", () => {
   });
 });
 
-describe("v66 — /api/geo/edifici (nivell edifici, Premium/Pro)", () => {
+describe("v66 → v91 — /api/geo/edifici (nivell edifici, PRO)", () => {
   test("E1 — 401 sense sessió", async () => {
     cacheClear();
     userPlan = null;
@@ -149,10 +151,10 @@ describe("v66 — /api/geo/edifici (nivell edifici, Premium/Pro)", () => {
     expect(res.status).toBe(403);
     const j = await res.json();
     expect(j.error).toBe("PLAN_REQUIRED");
-    expect(j.plan).toBe("PREMIUM");
+    expect(j.plan).toBe("PRO"); // v91: el 403 diu el pla mínim PRO (Pro Agents)
   });
 
-  test("E3 — 200 Premium amb IC95%, grau i nota legal", async () => {
+  test("E3 — 200 amb PREMIUM llegit (transició v91: normalitzat a PRO), IC95%, grau i nota legal", async () => {
     cacheClear();
     userPlan = "PREMIUM";
     queryRawImpl = async () => [edificiRow];

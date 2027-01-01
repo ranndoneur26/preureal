@@ -200,22 +200,23 @@ mock.module("@/lib/mail", () => ({
 }));
 
 mock.module("@/lib/plans", () => ({
+  // v91: dos plans — Free + Pro Agents (Premium unificat a PRO)
   PLANS: {
     FREE: { quotaMonth: 3, priceEur: 0, features: {} },
-    PREMIUM: { quotaMonth: -1, priceEur: 7.99, stripePriceEnv: "STRIPE_PREMIUM_PRICE_ID", features: {} },
-    PRO: { quotaMonth: -1, priceEur: 19.99, stripePriceEnv: "STRIPE_PRO_AGENTS_PRICE_ID", features: {} },
+    PRO: { quotaMonth: -1, priceEur: 29.9, stripePriceEnv: "STRIPE_PRO_AGENTS_MONTHLY_PRICE_ID", features: {} },
   },
   getPlanSettings: async () => ({
     FREE: { quotaMonth: 3, priceEur: 0, features: { comparador: true } },
-    PREMIUM: { quotaMonth: -1, priceEur: 7.99, features: { comparador: true, preferits: true, historial: true } },
-    PRO: { quotaMonth: -1, priceEur: 19.99, features: { comparador: true, preferits: true, historial: true } },
+    PRO: { quotaMonth: -1, priceEur: 29.9, features: { comparador: true, preferits: true, historial: true } },
   }),
+  // transició documentada: el valor de dades PREMIUM es llegeix com a PRO
+  normalizePlan: (v: string | null | undefined) => (v === "PRO" || v === "PREMIUM" ? "PRO" : "FREE"),
   planAllows: async (p: string, f: string) => state.planAllowsImpl(p, f),
   syncUserPlan: fn("syncUserPlan", async () => "FREE"),
   // D3 (observatori): la ruta /api/favorites importa observatoriLimitsForPlan;
   // al mock, sense Observatori → cap topall (comportament audit v23 intacte).
   observatoriLimitsForPlan: async () => ({ allowed: false, zonesMax: 0, vivendesMax: 0, comparacioMax: 0 }),
-  planName: (p: string) => (p === "PRO" ? "Pro (agents)" : "Premium"),
+  planName: (p: string) => (p === "PRO" ? "Pro Agents" : "Gratuït"),
   canConsult: async () => ({ ok: true, used: 0, limit: 3 }),
   invalidatePlanCache: () => {},
 }));
@@ -318,6 +319,8 @@ function resetAll() {
     "STRIPE_PRO_AGENTS_PRICE_ID",
     "STRIPE_PRICE_PREMIUM",
     "STRIPE_PRICE_PRO",
+    "STRIPE_PRO_AGENTS_MONTHLY_PRICE_ID",
+    "STRIPE_PRO_AGENTS_ANNUAL_PRICE_ID",
     "NEXT_PUBLIC_SITE_URL",
   ]) {
     delete process.env[k];
@@ -768,19 +771,25 @@ describe("accés premium/pro", () => {
     expect((await jsonOf(res)).error).toBe("PLAN_REQUIRED");
   });
 
-  test("favorites GET amb Premium → 200", async () => {
+  test("favorites GET amb un PREMIUM llegit (transició v91) → 200 via normalització a PRO", async () => {
     state.planAllowsImpl = () => true;
     db.favorite.findMany = fn("favorite.findMany", async () => []);
     const res = await favoritesGET();
     expect(res.status).toBe(200);
   });
 
-  test("GET /api/plans és públic i exposa la config efectiva (unificació de preus)", async () => {
+  test("GET /api/plans és públic i exposa la config efectiva (unificació v91: 2 plans)", async () => {
     const res = await plansGET();
     const d = await jsonOf(res);
     expect(res.status).toBe(200);
-    const premium = d.plans.find((p: AnyObj) => p.id === "PREMIUM");
-    expect(premium.priceEur).toBe(7.99);
+    expect(d.plans.length).toBe(2);
+    expect(d.plans.map((p: AnyObj) => p.id).sort()).toEqual(["FREE", "PRO"]);
+    const pro = d.plans.find((p: AnyObj) => p.id === "PRO");
+    expect(pro.priceEur).toBe(29.9);
+    expect(pro.name).toBe("Pro Agents");
+    // v91: les MODALITATS de PRO també són públiques (mateixa font que checkout)
+    expect(typeof d.proAgents.monthly.available).toBe("boolean");
+    expect(typeof d.proAgents.annual.available).toBe("boolean");
   });
 });
 
@@ -807,9 +816,11 @@ describe("funcions pures v23", () => {
       STRIPE_PRICE_PREMIUM: "price_prem_old",
       STRIPE_PRICE_PRO: "price_pro_old",
     };
-    expect(planFromPriceId("price_prem", env)).toBe("PREMIUM");
+    // v91 (unificació): TOTS els price IDs coneguts deriven PRO (R3: la
+    // renovació d'un Premium migrat mai el degrada a FREE)
+    expect(planFromPriceId("price_prem", env)).toBe("PRO");
     expect(planFromPriceId("price_pro", env)).toBe("PRO");
-    expect(planFromPriceId("price_prem_old", env)).toBe("PREMIUM");
+    expect(planFromPriceId("price_prem_old", env)).toBe("PRO");
     expect(planFromPriceId("price_pro_old", env)).toBe("PRO");
     expect(planFromPriceId("price_desconegut", env)).toBeNull();
     expect(planFromPriceId(null, env)).toBeNull();
@@ -824,9 +835,9 @@ describe("funcions pures v23", () => {
     expect(formatEurFromCents(-5)).toBeNull();
   });
 
-  test("highestVigentPlan: gràcia past_due, mai canceled/expired", () => {
-    expect(highestVigentPlan([{ status: "past_due", plan: "PREMIUM" }])).toBe("PREMIUM");
-    expect(highestVigentPlan([{ status: "trialing", plan: "PREMIUM" }])).toBe("PREMIUM");
+  test("highestVigentPlan: gràcia past_due, mai canceled/expired (PREMIUM llegit com a PRO)", () => {
+    expect(highestVigentPlan([{ status: "past_due", plan: "PREMIUM" }])).toBe("PRO");
+    expect(highestVigentPlan([{ status: "trialing", plan: "PREMIUM" }])).toBe("PRO");
     expect(highestVigentPlan([{ status: "canceled", plan: "PRO" }])).toBe("FREE");
     expect(highestVigentPlan([{ status: "expired", plan: "PRO" }])).toBe("FREE");
     expect(
@@ -865,17 +876,18 @@ describe("funcions pures v23", () => {
     expect(d.currentPeriodEnd).toBeInstanceOf(Date);
   });
 
-  test("UNIFICACIÓ de preus: PLANS (backend) === i18n (frontend) === rebuts", () => {
-    // backend (font de veritat)
-    expect(7.99).toBe(7.99);
-    // frontend ca i es (i18n) han de coincidir amb PLANS
+  test("UNIFICACIÓ v91: dos plans, llista 29,90 € i rebut amb l'import REAL del cobrament", () => {
+    // backend (font de veritat): PRO = Pro Agents amb llista 29,90
     for (const loc of ["ca", "es"] as const) {
       const p = (STRINGS as AnyObj)[loc].plans;
-      expect(p.premium.price).toBe("7,99 €");
-      expect(p.pro.price).toBe("19,99 €");
+      // v91: cap clau premium (la card ha desaparegut, no s'amaga)
+      expect(Object.keys(p)).not.toContain("premium");
+      expect(p.pro.name).toBe("Pro Agents");
+      expect(p.pro.price).toBe("29,90 €");
     }
-    // i el rebut d'un cobrament de 799 cèntims mostra exactament el mateix
-    expect(formatEurFromCents(799)).toBe("7,99 €");
-    expect(formatEurFromCents(1999)).toBe("19,99 €");
+    // el rebut SEMPRE surt de l'import real cobrat: un cobrament de 2990
+    // cèntims es mostra exactament igual (i un de 2499 antic, el de fidelitat)
+    expect(formatEurFromCents(2990)).toBe("29,90 €");
+    expect(formatEurFromCents(2499)).toBe("24,99 €");
   });
 });
