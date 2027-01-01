@@ -5,6 +5,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/security";
 import { NORM_FACTS } from "@/lib/analitza";
 import { alertaMail, deliverWithResend, mailProvider, MAX_TOTAL_ATTEMPTS, type AlertaEntry } from "@/lib/mail";
+import { notifTitle, notificationIdempotencyKey } from "@/lib/observatori";
 
 /**
  * GET /api/cron/alertes — FASE 2 (plans migració progressiva), punt «Nou» de
@@ -33,6 +34,10 @@ import { alertaMail, deliverWithResend, mailProvider, MAX_TOTAL_ATTEMPTS, type A
  *  - Usuaris FREE: les seves alertes NO s'esborren, però el cron les OMET
  *    (pausa; es reprendre'n si torna a Premium/Pro — no destructiu).
  *  - ultimaComprovacio s'actualitza sempre (traces de la passada).
+ *  - D4 (canal dual): cada FET detectat escriu TAMBÉ una UserNotification
+ *    in-app (idempotencyKey per usuari+entitat+tipus+període disparador): una
+ *    detecció, un correu i una notificació — mai dobles entre canals, i el
+ *    canal in-app funciona IGUAL en mode sandbox que amb Resend actiu.
  *  - El correu entra a l'outbox (EmailLog, type ALERT, idempotencyKey diària)
  *    i es lliura EN LA MATEIXA passada si el provider és resend; si no,
  *    queda "logged" (sandbox, visible al panell admin).
@@ -60,6 +65,7 @@ export async function GET(req: Request) {
     queued: 0,
     sent: 0,
     skippedFree: 0,
+    notificacionsInApp: 0, // D4: files UserNotification creades (una per fet)
   };
 
   /** Versió de la normativa vigent consolidada: canvia quan canvia QUALVOL
@@ -130,13 +136,16 @@ export async function GET(req: Request) {
 
       const entries: AlertaEntry[] = [];
       const checkedIds: string[] = [];
+      // D4 — notificacions in-app del MATEIX fet que el correu (una per detecció)
+      const notifs: { entityKey: string; kind: "PRICE" | "TENSE" | "NORMATIVA"; period: string; detail: string; url: string }[] = [];
 
       for (const a of alerts) {
         const code = a.entityKey.replace(/^MUNI:/, "");
         const m = munMap.get(code);
         checkedIds.push(a.id);
         summary.alertsChecked++;
-        const url = `/#/mapa?mun=${encodeURIComponent(code)}`;
+        const urlInApp = `/mapa?mun=${encodeURIComponent(code)}`; // path intern per navigate()
+        const url = `/#${urlInApp}`; // enllaç del correu (l'app és hash-routed)
         const label = m?.name || code;
 
         // ── PRICE: avança del període oficial (fiances Incasòl) ──
@@ -176,6 +185,15 @@ export async function GET(req: Request) {
                   : `Precio oficial nuevo: <b>${m.rentLatest != null ? m.rentLatest.toFixed(0) + " €/mes" : "todavía sin valor publicado"}</b> <span style="color:#777">· ${prev.period} → ${m.rentPeriod} (Incasòl)</span>`,
                 url,
               });
+              notifs.push({
+                entityKey: a.entityKey,
+                kind: "PRICE",
+                period: m.rentPeriod,
+                url: urlInApp,
+                detail: ca
+                  ? `Preu oficial nou: ${m.rentLatest != null ? m.rentLatest.toFixed(0) + " €/mes" : "encara sense valor publicat"} · ${prev.period} → ${m.rentPeriod} (Incasòl)`
+                  : `Precio oficial nuevo: ${m.rentLatest != null ? m.rentLatest.toFixed(0) + " €/mes" : "todavía sin valor publicado"} · ${prev.period} → ${m.rentPeriod} (Incasòl)`,
+              });
             }
             // P2002 → el flux de preferits ja va notificar aquest període: cap doble avís
           }
@@ -214,6 +232,19 @@ export async function GET(req: Request) {
                     : `Ha DEJADO de ser área de mercado residencial tensionado (${DOGC_PERIOD})`,
                 url,
               });
+              notifs.push({
+                entityKey: a.entityKey,
+                kind: "TENSE",
+                period: `${DOGC_PERIOD}#${state}`,
+                url: urlInApp,
+                detail: ca
+                  ? m.isTense
+                    ? `Ara és àrea de mercat residencial tensat: els nous contractes poden quedar limitats per l'índex de referència (${DOGC_PERIOD})`
+                    : `Ha deixat de ser àrea de mercat residencial tensat (${DOGC_PERIOD})`
+                  : m.isTense
+                    ? `Ahora es área de mercado residencial tensionado: los nuevos contratos pueden quedar limitados por el índice de referencia (${DOGC_PERIOD})`
+                    : `Ha dejado de ser área de mercado residencial tensionado (${DOGC_PERIOD})`,
+              });
             }
           }
           continue;
@@ -245,6 +276,15 @@ export async function GET(req: Request) {
                   : `Normativa vigente actualizada: IRAV (INE) o resoluciones de áreas tensadas (DOGC) han cambiado — revisa el módulo normativo en el panel`,
                 url,
               });
+              notifs.push({
+                entityKey: a.entityKey,
+                kind: "NORMATIVA",
+                period: normV,
+                url: urlInApp,
+                detail: ca
+                  ? `Normativa vigent actualitzada: IRAV (INE) o resolucions d'àrees tensades (DOGC) han canviat — revisa el mòdul normatiu al panell`
+                  : `Normativa vigente actualizada: IRAV (INE) o resoluciones de áreas tensadas (DOGC) han cambiado — revisa el módulo normativo en el panel`,
+              });
             }
           }
           continue;
@@ -256,6 +296,27 @@ export async function GET(req: Request) {
         await db.userAlert
           .updateMany({ where: { id: { in: checkedIds } }, data: { ultimaComprovacio: new Date() } })
           .catch(() => {});
+      }
+
+      // ── D4: canal in-app — el MATEIX fet que el correu, una UserNotification ──
+      // idempotencyKey = usuari+entitat+tipus+període DISPARADOR (el mateix del
+      // PriceAlertLog que ha obert el fet): reexecutar el cron no duplica res
+      // (P2002 capturat). Independent del provider de correu: en mode sandbox
+      // les notificacions in-app surten igualment (decisió D4).
+      for (const n of notifs) {
+        const createdNotif = await db.userNotification
+          .create({
+            data: {
+              userId: u.id,
+              entityKey: n.entityKey,
+              kind: n.kind,
+              payload: JSON.stringify({ title: notifTitle(n.kind, ca ? "ca" : "es"), detail: n.detail }),
+              url: n.url,
+              idempotencyKey: notificationIdempotencyKey(u.id, n.entityKey, n.kind, n.period),
+            },
+          })
+          .catch(() => null); // P2002: aquest fet ja té la seva notificació
+        if (createdNotif) summary.notificacionsInApp++;
       }
 
       // ── correu consolidat per usuari (1/dia màxim, outbox durable) ──

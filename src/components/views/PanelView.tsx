@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/app-context";
 import { useUserPlan } from "@/hooks/use-user-plan";
 import { diffPlanKeys, labelForDiffKey, dataNote, type PlanIdLite, type PlanShapeLite } from "@/lib/plan-change";
-import { User, CreditCard, History, Star, GitCompare, FileText, Shield, Trash2, Settings, BadgeCheck, MailWarning, Download, ExternalLink, Search, BookOpen, Check, X as XIcon, AlertCircle, Lock, Fingerprint, Bell, Scale, Telescope, Building2, MapPin, Pencil, Plus } from "lucide-react";
+import { User, CreditCard, History, Star, GitCompare, FileText, Shield, Trash2, Settings, BadgeCheck, MailWarning, Download, ExternalLink, Search, BookOpen, Check, X as XIcon, AlertCircle, Lock, Fingerprint, Bell, Scale, Telescope, Building2, MapPin, Pencil, Plus, Euro } from "lucide-react";
 
 interface BillingData {
   subscriptions: Array<{ id: string; plan: string; status: string; demo: boolean; currentPeriodEnd: string | null; createdAt: string }>;
@@ -82,6 +82,10 @@ export default function PanelView() {
   const [obsSummary, setObsSummary] = useState<any | null>(null);
   const [obsZonesLlista, setObsZonesLlista] = useState<any[] | null>(null);
   const [obsVivendesLlista, setObsVivendesLlista] = useState<any[] | null>(null);
+  // D4 — canal in-app: notificacions UserNotification del cron d'alertes.
+  const [obsNotifs, setObsNotifs] = useState<any[] | null>(null);
+  const [obsNotifsPendents, setObsNotifsPendents] = useState(0);
+  const [obsNotifsMes, setObsNotifsMes] = useState(false);
   const [obsLocked, setObsLocked] = useState(false);
   const [obsBusy, setObsBusy] = useState(false);
   const [obsMsg, setObsMsg] = useState<string | null>(null);
@@ -191,10 +195,11 @@ export default function PanelView() {
     // 403 PLAN_REQUIRED (Pro exclusiu, PRD §10) → pestaña blocada amb teaser,
     // mateix patró v5 que preferits/alertes (mai una llista buida que confon).
     if (tabId === "observatori" && obsSummary === null) {
-      const [s, z, v] = await Promise.all([
+      const [s, z, v, n] = await Promise.all([
         j("/api/observatori"),
         j("/api/observatori/zones"),
         j("/api/observatori/vivendes"),
+        j("/api/observatori/notificacions?take=10"),
       ]);
       if (s?.status === 403) {
         setObsLocked(true); setObsSummary({ blocked: true });
@@ -202,6 +207,11 @@ export default function PanelView() {
         setObsSummary(s.d);
         if (z?.ok && z.d) setObsZonesLlista(z.d.zones || []);
         if (v?.ok && v.d) setObsVivendesLlista(v.d.vivendes || []);
+        if (n?.ok && n.d) {
+          setObsNotifs(n.d.notificacions || []);
+          setObsNotifsPendents(n.d.pendents ?? 0);
+          setObsNotifsMes(Boolean(n.d.mes));
+        }
       } else {
         setObsSummary({ error: true });
       }
@@ -667,6 +677,58 @@ export default function PanelView() {
     if (r.ok) setObsSummary(await r.json());
   };
 
+  // ── D4: notificacions in-app (mateix fet que el correu, mai dobles) ──
+  const obsLoadNotifs = async (before?: string) => {
+    const q = before ? `?before=${encodeURIComponent(before)}` : "";
+    const r = await fetch(`/api/observatori/notificacions${q}`, { cache: "no-store" });
+    if (r.ok) {
+      const d = await r.json();
+      setObsNotifs((prev) =>
+        prev === null || !before ? d.notificacions || [] : [...prev, ...(d.notificacions || [])]
+      );
+      setObsNotifsPendents(d.pendents ?? 0);
+      setObsNotifsMes(Boolean(d.mes));
+    }
+  };
+
+  const obsMarkRead = async (id: string) => {
+    // Actualització local immediata + recompte del servidor (mai reload sencer)
+    setObsNotifs((prev) => (prev || []).map((n) => (n.id === id ? { ...n, readAt: new Date().toISOString() } : n)));
+    try {
+      const r = await fetch("/api/observatori/notificacions", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (r.ok) {
+        const d = await r.json();
+        setObsNotifsPendents(d.pendents ?? 0);
+        setObsSummary((prev: any) =>
+          prev && !prev.blocked ? { ...prev, counts: { ...prev.counts, notificacionsNoLlegides: d.pendents ?? 0 } } : prev
+        );
+      }
+    } catch { /* local ja és coherent: la següent passada ho referma */ }
+  };
+
+  const obsMarkAllRead = async () => {
+    setObsBusy(true);
+    try {
+      const r = await fetch("/api/observatori/notificacions", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ totes: true }),
+      });
+      if (r.ok) {
+        const now = new Date().toISOString();
+        setObsNotifs((prev) => (prev || []).map((n) => (n.readAt ? n : { ...n, readAt: now })));
+        setObsNotifsPendents(0);
+        setObsSummary((prev: any) =>
+          prev && !prev.blocked ? { ...prev, counts: { ...prev.counts, notificacionsNoLlegides: 0 } } : prev
+        );
+      }
+    } finally { setObsBusy(false); }
+  };
+
   const obsDeleteZone = async (entityKey: string) => {
     setObsBusy(true); setObsMsg(null);
     try {
@@ -751,6 +813,17 @@ export default function PanelView() {
     if (!iso) return "—";
     try { return new Date(iso).toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" }); }
     catch { return "—"; }
+  };
+
+  // D4 — icona per tipus de notificació in-app (mateix vocabulari que el correu).
+  const obsNotifIcon = (kind: string) => {
+    switch (kind) {
+      case "PRICE": return <Euro className="w-4 h-4 text-pine shrink-0" />;
+      case "TENSE": return <AlertCircle className="w-4 h-4 text-ember3 shrink-0" />;
+      case "NORMATIVA": return <Scale className="w-4 h-4 text-pine shrink-0" />;
+      case "INFORME": return <FileText className="w-4 h-4 text-pine shrink-0" />;
+      default: return <Bell className="w-4 h-4 text-pine shrink-0" />;
+    }
   };
 
   // ── FASE 2 (plans migració): helpers d'alertes (UserAlert) i mòdul normatiu ──
@@ -2072,6 +2145,76 @@ export default function PanelView() {
                 </p>
               </div>
 
+              {/* NOTIFICACIONS IN-APP (D4 — canal independent del provider de correu:
+                  les escriu el cron d'alertes per cada fet detectat, amb la MATEIXA
+                  idempotència que el correu: una detecció, una notificació). */}
+              <div className="bg-card rounded-2xl border border-line p-6">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h3 className="font-bold flex items-center gap-2">
+                    <Bell className="w-4 h-4 text-pine" />
+                    {locale === "ca" ? "Notificacions" : "Notificaciones"}
+                    {obsNotifsPendents > 0 && (
+                      <span className="text-[10px] font-bold uppercase tracking-wide bg-embersoft text-ember3 border border-emberline rounded-full px-2 py-0.5">
+                        {obsNotifsPendents} {locale === "ca" ? "no llegides" : "no leídas"}
+                      </span>
+                    )}
+                  </h3>
+                  {obsNotifs !== null && obsNotifsPendents > 0 && (
+                    <button onClick={obsMarkAllRead} disabled={obsBusy} className="text-xs text-pine underline disabled:opacity-50">
+                      {locale === "ca" ? "Marca-les totes com a llegides" : "Márcalas todas como leídas"}
+                    </button>
+                  )}
+                </div>
+                {obsNotifs === null ? (
+                  <p className="text-sm text-stone mt-3">…</p>
+                ) : obsNotifs.length === 0 ? (
+                  <p className="text-sm text-stone mt-3 leading-relaxed">
+                    {locale === "ca"
+                      ? "Encara no tens notificacions. Quan el seguiment diari detecti un canvi real a les teves zones (preu oficial, zona tensionada o normativa), ho veuràs aquí i al teu correu."
+                      : "Aún no tienes notificaciones. Cuando el seguimiento diario detecte un cambio real en tus zonas (precio oficial, zona tensionada o normativa), lo verás aquí y en tu correo."}
+                  </p>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    {obsNotifs.map((n: any) => (
+                      <button
+                        key={n.id}
+                        onClick={() => {
+                          if (!n.readAt) obsMarkRead(n.id);
+                          if (n.url) navigate(n.url);
+                        }}
+                        className={`w-full text-left border rounded-xl p-3 flex items-start gap-3 hover:border-pine/40 ${
+                          n.readAt ? "border-sand2 bg-card" : "border-emberline bg-ambersoft2"
+                        }`}
+                      >
+                        {obsNotifIcon(n.kind)}
+                        <span className="min-w-0">
+                          <span className="flex items-center gap-2 flex-wrap">
+                            <b className="text-sm">{n.title}</b>
+                            <span className="text-[10px] uppercase tracking-wide text-stone border border-line rounded-full px-1.5 py-0.5">{n.kind}</span>
+                          </span>
+                          {n.detail && <span className="block text-sm text-moss leading-relaxed">{n.detail}</span>}
+                          <span className="block text-xs text-stone mt-0.5">{obsDate(n.createdAt)}</span>
+                        </span>
+                      </button>
+                    ))}
+                    {obsNotifsMes && obsNotifs.length > 0 && (
+                      <button
+                        onClick={() => obsLoadNotifs(obsNotifs[obsNotifs.length - 1]?.createdAt)}
+                        disabled={obsBusy}
+                        className="text-xs text-pine underline disabled:opacity-50"
+                      >
+                        {locale === "ca" ? "Carrega'n més" : "Cargar más"}
+                      </button>
+                    )}
+                  </div>
+                )}
+                <p className="mt-2 text-xs text-stone leading-relaxed">
+                  {locale === "ca"
+                    ? "Una detecció, una notificació: mai avisos dobles entre el correu i aquí. Els canvis només provenen de fonts oficials (Incasòl, DOGC, INE)."
+                    : "Una detección, una notificación: nunca avisos dobles entre el correo y aquí. Los cambios solo provienen de fuentes oficiales (Incasol, DOGC, INE)."}
+                </p>
+              </div>
+
               {/* ZONES VIGILADES (Favorite MUNI enriquit) */}
               <div className="bg-card rounded-2xl border border-line p-6">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -2147,8 +2290,8 @@ export default function PanelView() {
                     ))}
                     <p className="text-xs text-stone">
                       {locale === "ca"
-                        ? "F3 del projecte hi afegirà la variació entre períodes comparables i la mini-gràfica d'evolució."
-                        : "La F3 del proyecto añadirá la variación entre períodos comparables y la mini-gráfica de evolución."}
+                        ? `F3 hi afegirà la variació entre períodes comparables, la mini-gràfica d'evolució i la comparació de fins a ${obsSummary?.limits?.comparacioMax ?? 5} municipis (límit D3, ajustable des de l'admin).`
+                        : `La F3 añadirá la variación entre períodos comparables, la minigráfica de evolución y la comparación de hasta ${obsSummary?.limits?.comparacioMax ?? 5} municipios (límite D3, ajustable desde el admin).`}
                     </p>
                   </div>
                 )}

@@ -20,12 +20,13 @@ import {
 const readSrc = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
 describe("D1/D2 — defaults dels plans: Pro exclusiu, res publicat no canvia", () => {
-  test("PRO: accés a l'Observatori amb els límits del PRD (10/10, D3 pendent)", () => {
+  test("PRO: accés a l'Observatori amb els límits del PRD (10/10/5, D3 confirmada)", () => {
     const f = PLANS.PRO.features;
     expect(f.observatori).toBe(true);
     expect(f.obsZonesMax).toBe(10);
     expect(f.obsVivendesMax).toBe(10);
-    expect(observatoriAccess(PLANS.PRO.features)).toEqual({ allowed: true, zonesMax: 10, vivendesMax: 10 });
+    expect(f.obsComparacioMax).toBe(5);
+    expect(observatoriAccess(PLANS.PRO.features)).toEqual({ allowed: true, zonesMax: 10, vivendesMax: 10, comparacioMax: 5 });
   });
 
   test("FREE i PREMIUM: sense accés (PRD §10 Pro exclusiu) però INTACTES en tot el publicat", () => {
@@ -46,14 +47,14 @@ describe("D1/D2 — defaults dels plans: Pro exclusiu, res publicat no canvia", 
   test("observatoriAccess: l'admin pot reconfigurar via PlanSetting.features (merge JSON) amb fallback defensiu", () => {
     // simulació del merge que fa getPlanSettings() amb la fila de l'admin
     const merged = { ...PLANS.PRO.features, ...JSON.parse('{"obsZonesMax": 7}') };
-    expect(observatoriAccess(merged)).toEqual({ allowed: true, zonesMax: 7, vivendesMax: 10 });
+    expect(observatoriAccess(merged)).toEqual({ allowed: true, zonesMax: 7, vivendesMax: 10, comparacioMax: 5 });
     // obrir l'Observatori a Premium des de l'admin (el PRD publica Pro, però el
     // switch existeix i no requereix desplegar — documentat a l'informe F1 §6.6)
     const mergedPrem = { ...PLANS.PREMIUM.features, ...JSON.parse('{"observatori": true, "obsVivendesMax": 3}') };
-    expect(observatoriAccess(mergedPrem)).toEqual({ allowed: true, zonesMax: 10, vivendesMax: 3 });
+    expect(observatoriAccess(mergedPrem)).toEqual({ allowed: true, zonesMax: 10, vivendesMax: 3, comparacioMax: 5 });
     // valors no numèrics/negatius → fallback al default del pla (patró pdfLimitForPlan)
-    const boig = { ...PLANS.PRO.features, obsZonesMax: "els deu" as unknown as number, obsVivendesMax: -1 };
-    expect(observatoriAccess(boig)).toEqual({ allowed: true, zonesMax: 10, vivendesMax: 10 });
+    const boig = { ...PLANS.PRO.features, obsZonesMax: "els deu" as unknown as number, obsVivendesMax: -1, obsComparacioMax: "cinc" as unknown as number };
+    expect(observatoriAccess(boig)).toEqual({ allowed: true, zonesMax: 10, vivendesMax: 10, comparacioMax: 5 });
   });
 });
 

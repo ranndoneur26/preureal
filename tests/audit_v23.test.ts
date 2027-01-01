@@ -209,6 +209,9 @@ mock.module("@/lib/plans", () => ({
   }),
   planAllows: async (p: string, f: string) => state.planAllowsImpl(p, f),
   syncUserPlan: fn("syncUserPlan", async () => "FREE"),
+  // D3 (observatori): la ruta /api/favorites importa observatoriLimitsForPlan;
+  // al mock, sense Observatori → cap topall (comportament audit v23 intacte).
+  observatoriLimitsForPlan: async () => ({ allowed: false, zonesMax: 0, vivendesMax: 0, comparacioMax: 0 }),
   planName: (p: string) => (p === "PRO" ? "Pro (agents)" : "Premium"),
   canConsult: async () => ({ ok: true, used: 0, limit: 3 }),
   invalidatePlanCache: () => {},

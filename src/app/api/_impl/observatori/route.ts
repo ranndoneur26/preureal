@@ -59,7 +59,9 @@ export async function GET() {
     ]);
 
   return NextResponse.json({
-    limits: { zonesMax: limits.zonesMax, vivendesMax: limits.vivendesMax },
+    // D3 confirmada (10/10/5): els tres límits arriben a la UI perquè el hub
+    // pugui pintar «X/10» i anunciar el màxim de municipis comparables (F3).
+    limits: { zonesMax: limits.zonesMax, vivendesMax: limits.vivendesMax, comparacioMax: limits.comparacioMax },
     counts: { zones, vivendes, alertesActives, notificacionsNoLlegides },
     // null quan encara no n'hi ha: la UI mostra «—» (mai cap data inventada).
     ultimesDades: ultimRun,

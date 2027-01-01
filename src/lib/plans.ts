@@ -58,18 +58,25 @@ export const PLANS: Record<
       //    l'usuari (UserAlert + cron diari /api/cron/alertes).
       normativaCompleta: boolean;
       alertes: boolean;
-      // Observatori Personal del Lloguer (D1+D2 aprovades, F2) — PRD §10:
+      // Observatori Personal del Lloguer (F2; D3 CONFIRMADA per Marc amb el PRD) —
+      // PRD §10:
       //  - observatori: accés al hub «Observatori» del panell (Pro exclusiu;
       //    l'admin el pot obrir a Premium via PlanSetting.features sense
       //    desplegar, però el PRD el publica com a part de Pro).
-      //  - obsZonesMax / obsVivendesMax: límits del PRD (10/10, decisió D3
-      //    PENDENT de confirmar) — claus numèriques configurables des de
-      //    l'admin, mateix patró que pdfMonth/valoracionsMonth. Els endpoints
-      //    /api/observatori/* els apliquen ALTAVEGADA; /api/favorites (estrella
-      //    del mapa, funcionalitat Premium viva) NO es toca fins a D3.
+      //  - obsZonesMax / obsVivendesMax / obsComparacioMax: límits del PRD
+      //    confirmats a D3 (10 zones / 10 vivendes / 5 municipis de comparació
+      //    del seguiment) — claus numèriques configurables des de l'admin,
+      //    mateix patró que pdfMonth/valoracionsMonth. Els endpoints
+      //    /api/observatori/* i, des de D3, /api/favorites (POST) els apliquen
+      //    ALTAVEGADA per als plans amb features.observatori; la funcionalitat
+      //    publicada de favorits (Premium, il·limitada) queda INTACTA.
+      //  - obsComparacioMax: màxim de municipis comparables al seguiment de
+      //    preus de l'Observatori (F3 el consumirà; el comparador publicat de
+      //    6 entitats, comparatorMax, NO es toca: és una altra funcionalitat).
       observatori: boolean;
       obsZonesMax: number;
       obsVivendesMax: number;
+      obsComparacioMax: number;
     };
   }
 > = {
@@ -77,7 +84,7 @@ export const PLANS: Record<
     quotaMonth: 3,
     priceEur: 0,
     comparatorMax: 2,
-    features: { comparador: true, exportCsv: false, historial: false, preferits: false, pdfMunicipi: false, pdfEdifici: false, referenciaAmpliada: false, indicadorsTerritorials: false, comparadorAvancat: false, pdfMonth: 0, evolucioTemporal: false, comparativaTerritorial: false, valoracio: false, valoracionsMonth: 0, historialTtlDies: 7, normativaCompleta: false, alertes: false, observatori: false, obsZonesMax: 0, obsVivendesMax: 0 },
+    features: { comparador: true, exportCsv: false, historial: false, preferits: false, pdfMunicipi: false, pdfEdifici: false, referenciaAmpliada: false, indicadorsTerritorials: false, comparadorAvancat: false, pdfMonth: 0, evolucioTemporal: false, comparativaTerritorial: false, valoracio: false, valoracionsMonth: 0, historialTtlDies: 7, normativaCompleta: false, alertes: false, observatori: false, obsZonesMax: 0, obsVivendesMax: 0, obsComparacioMax: 0 },
   },
   // FASE 2 (plans migració progressiva): defaults alineats amb la migració
   // 20261118130000_plans_fase2_premium i amb el publicat a la pàgina de preus
@@ -90,14 +97,14 @@ export const PLANS: Record<
     priceEur: 8.99,
     comparatorMax: 6,
     stripePriceEnv: "STRIPE_PREMIUM_PRICE_ID",
-    features: { comparador: true, exportCsv: false, historial: true, preferits: true, pdfMunicipi: true, pdfEdifici: false, referenciaAmpliada: true, indicadorsTerritorials: true, comparadorAvancat: true, pdfMonth: 5, evolucioTemporal: true, comparativaTerritorial: true, valoracio: true, valoracionsMonth: -1, historialTtlDies: -1, normativaCompleta: true, alertes: true, observatori: false, obsZonesMax: 0, obsVivendesMax: 0 },
+    features: { comparador: true, exportCsv: false, historial: true, preferits: true, pdfMunicipi: true, pdfEdifici: false, referenciaAmpliada: true, indicadorsTerritorials: true, comparadorAvancat: true, pdfMonth: 5, evolucioTemporal: true, comparativaTerritorial: true, valoracio: true, valoracionsMonth: -1, historialTtlDies: -1, normativaCompleta: true, alertes: true, observatori: false, obsZonesMax: 0, obsVivendesMax: 0, obsComparacioMax: 0 },
   },
   PRO: {
     quotaMonth: -1,
     priceEur: 24.99,
     comparatorMax: 6,
     stripePriceEnv: "STRIPE_PRO_AGENTS_PRICE_ID",
-    features: { comparador: true, exportCsv: true, historial: true, preferits: true, pdfMunicipi: true, pdfEdifici: true, referenciaAmpliada: true, indicadorsTerritorials: true, comparadorAvancat: true, pdfMonth: 30, evolucioTemporal: true, comparativaTerritorial: true, valoracio: true, valoracionsMonth: -1, historialTtlDies: -1, normativaCompleta: true, alertes: true, observatori: true, obsZonesMax: 10, obsVivendesMax: 10 },
+    features: { comparador: true, exportCsv: true, historial: true, preferits: true, pdfMunicipi: true, pdfEdifici: true, referenciaAmpliada: true, indicadorsTerritorials: true, comparadorAvancat: true, pdfMonth: 30, evolucioTemporal: true, comparativaTerritorial: true, valoracio: true, valoracionsMonth: -1, historialTtlDies: -1, normativaCompleta: true, alertes: true, observatori: true, obsZonesMax: 10, obsVivendesMax: 10, obsComparacioMax: 5 },
   },
 };
 
@@ -220,26 +227,28 @@ export async function valuationLimitForPlan(plan: PlanId): Promise<number> {
   return PLANS[plan].features.valoracionsMonth;
 }
 
-/** Observatori Personal del Lloguer (F2, D1+D2) — accés i límits del pla a
- *  partir dels features EFECTIUS (BD PlanSetting > defaults). PURA i sense BD:
- *  rep el mateix shape que getPlanSettings() torna, perquè els tests puguin
- *  comprovar-la sense BD (mateix patró que historialAccess).
+/** Observatori Personal del Lloguer (F2, D1+D2; D3 confirmada 10/10/5) — accés
+ *  i límits del pla a partir dels features EFECTIUS (BD PlanSetting > defaults).
+ *  PURA i sense BD: rep el mateix shape que getPlanSettings() torna, perquè els
+ *  tests puguin comprovar-la sense BD (mateix patró que historialAccess).
  *  - allowed=false quan features.observatori és fals (Gratuït/Premium avui;
  *    PRD §10: Pro exclusiu — l'admin ho pot canviar via PlanSetting).
- *  - zonesMax/vivendesMax amb fallback defensiu als defaults del pla si
- *    l'admin hi ha posat un no-numèric (mateix patró que pdfLimitForPlan).
- *  Decisió D3 PENDENT: els defaults són els del PRD (10 zones / 10 vivendes)
- *  i no s'apliquen a /api/favorites (funcionalitat Premium viva). */
+ *  - zonesMax/vivendesMax/comparacioMax amb fallback defensiu als defaults del
+ *    pla si l'admin hi ha posat un no-numèric (mateix patró que pdfLimitForPlan).
+ *  D3 CONFIRMADA: defaults del PRD (10 zones / 10 vivendes / 5 municipis de
+ *  comparació); des de D3 /api/favorites POST també els aplica als plans amb
+ *  observatori, mentre el favorit publicat (Premium, il·limitat) queda intacte. */
 export function observatoriAccess(
   features: EffectivePlan["features"]
-): { allowed: boolean; zonesMax: number; vivendesMax: number } {
-  if (!Boolean(features.observatori)) return { allowed: false, zonesMax: 0, vivendesMax: 0 };
+): { allowed: boolean; zonesMax: number; vivendesMax: number; comparacioMax: number } {
+  if (!Boolean(features.observatori)) return { allowed: false, zonesMax: 0, vivendesMax: 0, comparacioMax: 0 };
   const num = (v: unknown, fallback: number) =>
     Number.isFinite(v) && Number(v) > 0 ? Math.floor(Number(v)) : fallback;
   return {
     allowed: true,
     zonesMax: num(features.obsZonesMax, PLANS.PRO.features.obsZonesMax),
     vivendesMax: num(features.obsVivendesMax, PLANS.PRO.features.obsVivendesMax),
+    comparacioMax: num(features.obsComparacioMax, PLANS.PRO.features.obsComparacioMax),
   };
 }
 
@@ -247,7 +256,7 @@ export function observatoriAccess(
  *  caché de 30 s) i hi aplica observatoriAccess(). */
 export async function observatoriLimitsForPlan(
   plan: PlanId
-): Promise<{ allowed: boolean; zonesMax: number; vivendesMax: number }> {
+): Promise<{ allowed: boolean; zonesMax: number; vivendesMax: number; comparacioMax: number }> {
   const s = await getPlanSettings();
   return observatoriAccess(s[plan]?.features ?? PLANS[plan].features);
 }

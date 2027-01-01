@@ -489,7 +489,7 @@ export default function MapView() {
   const [clickedNau, setClickedNau] = useState(false);
   const [quota, setQuota] = useState<{ used: number; limit: number } | null>(auth.quota);
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
-  const [favState, setFavState] = useState<"idle" | "saved" | "error" | "plan">("idle");
+  const [favState, setFavState] = useState<"idle" | "saved" | "error" | "plan" | "limit">("idle");
   const [pdfMsg, setPdfMsg] = useState<string | null>(null);
   const [pdfLocked, setPdfLocked] = useState(false);
   // Fase 5 — exportació CSV (pla Pro · agents) visible a la fitxa
@@ -975,7 +975,15 @@ export default function MapView() {
       } else if (res.ok) {
         setFavState("saved");
       } else {
-        setFavState("error");
+        // D3: topall de zones/vivendes vigilades del pla Pro (l'estrella i
+        // l'hub comparteixen el MATEIX límit del servidor). Missatge propi,
+        // mai un «error» genèric que confon.
+        const d = await res.json().catch(() => null);
+        if (d?.error === "OBS_ZONES_LIMIT" || d?.error === "OBS_VIVENDES_LIMIT") {
+          setFavState("limit");
+        } else {
+          setFavState("error");
+        }
       }
     } catch {
       setFavState("error");
@@ -1547,7 +1555,7 @@ function FullPanel({
   navigate: (r: string) => void;
   doCheckout: (p: "PREMIUM" | "PRO") => void;
   toggleFavorite: () => void;
-  favState: "idle" | "saved" | "error" | "plan";
+  favState: "idle" | "saved" | "error" | "plan" | "limit";
   downloadPdf: () => void;
   pdfMsg: string | null;
   pdfLocked: boolean;
@@ -1853,6 +1861,14 @@ function FullPanel({
           <div className="mt-2 text-xs text-ambertext">
             {locale === "ca" ? "Els preferits són del pla Premium." : "Los favoritos son del plan Premium."}{" "}
             <button onClick={() => navigate("/preus")} className="underline">{t.map.panel.upgrade}</button>
+          </div>
+        )}
+        {favState === "limit" && (
+          <div className="mt-2 text-xs text-ambertext">
+            {locale === "ca"
+              ? "Has arribat al límit de zones i vivendes vigilades del pla Pro. Allibera espai des del panell → Observatori."
+              : "Has alcanzado el límite de zonas y viviendas vigiladas del plan Pro. Libera espacio desde el panel → Observatorio."}{" "}
+            <button onClick={() => navigate("/panell")} className="underline">{locale === "ca" ? "Observatori" : "Observatorio"}</button>
           </div>
         )}
         {favState === "error" && (

@@ -2,6 +2,94 @@
 
 Data: 2026-11-03 · Base: v0.5.0 (v9) + alineació d'arquitectura + Fase 1 completa
 
+## v88 · observatori PRO: D3+D4 — límits 10/10/5 confirmats + canal in-app de notificacions — 2027-01-01
+
+Marc fa seves D3 i D4 tal com proposava l'informe F1: D3 = límits del PRD (10
+zones / 10 vivendes / 5 municipis de comparació, tot configurable des de l'admin
+sense desplegar; el comparador PUBLICAT de 6 entitats NO es toca — és una altra
+funcionalitat) i D4 = mantenim el mode sandbox de correu (cap proveïdor sense
+autorització del propietari) i desplegem el canal in-app INDEPENDENT; quan es
+defineixi RESEND_API_KEY a Vercel els correus sortiran sense cap canvi de codi.
+
+- **D3 — plans.ts**: clau nova `obsComparacioMax` (PRO 5, PRD §10) al costat
+  d'obsZonesMax/obsVivendesMax (10/10); `observatoriAccess()` ara torna els
+  TRES límits (mateix patró pur i testable, fallback defensiu si l'admin hi
+  posa un no-numèric). FREE/PREMIUM 0/0/0 i `observatori:false` (red lines
+  verificades als tests: preus, quotes, comparatorMax i preferits intactes).
+- **D3 — /api/favorites POST** (l'estrella del mapa): topall de zones (MUNI) i
+  vivendes (BUILDING) al SERVIDOR, aplicat NOMÉS quan features.observatori és
+  actiu (Pro) — la funcionalitat PUBLICADA de favorits Premium (il·limitada)
+  queda intacta: un FREE/PREMIUM mai no veu cap límit nou. Upsert amable:
+  reintentar un favorit que ja es té NO compta plaça (mateixa semàntica que
+  /api/observatori/vivendes); els favorits EXISTENTS per sobre del màxim es
+  conserven tots (només s'impedeixen altes NOVES). Resposta 400
+  `OBS_ZONES_LIMIT`/`OBS_VIVENDES_LIMIT` amb el límit al cos.
+- **D3 — MapView**: `favState` nou «limit» amb missatge propi ca/es («Has
+  arribat al límit… allibera espai des del panell → Observatori» + botó),
+  mai un «error» genèric que confon; el gating PLAN_REQUIRED continua primer.
+- **D3 — /api/observatori**: el resum del hub ara torna `limits.comparacioMax`
+  (amb la nota de la UI que F3 hi afegirà la comparació de fins a 5 municipis).
+- **D4 — cron/alertes canal DUAL**: cada FET detectat (PriceAlertLog creat, la
+  mateixa idempotència d'avui) escriu TAMBÉ una `UserNotification` in-app amb
+  idempotencyKey `obsnotif:usuari:entitat:tipus:període-disparador` (el MATEIX
+  període del log que ha obert el fet): una detecció, un correu i una
+  notificació, mai dobles entre canals; el recompte nou `notificacionsInApp`
+  al resum del cron. El payload guarda títol+detall en la llengua de l'usuari
+  EN el moment de la detecció (com un correu: fet històric).
+- **D4 — lib/observatori.ts** (pur, sense BD): `notifTitle` (ca/es per a
+  PRICE/TENSE/NORMATIVA/DADES/INFORME), `notificationIdempotencyKey()`,
+  `parseNotificationPayload()` (fallback segur, mai llança) i el contracte
+  `ObsNotificacio` — una sola font de veritat per cron, API i UI.
+- **D4 — GET/PATCH /api/observatori/notificacions** (109a ruta, dispatcher
+  regenerat amb check_repo verd): llista paginada per cursor (`?before=`),
+  `pendents` real, `take` topallat a 50; PATCH `{id}` marca una i
+  `{totes:true}` marca totes — where sempre amb userId (PRD §12). Gating Pro
+  complet + rate limit 60/min.
+- **D4 — PanelView**: secció «Notificacions» al hub (entre el resum i les
+  zones): badge «N no llegides», icona per tipus (Euro/Alerta/Scale/FileText),
+  no llegides destacades amb fons ambar, clic → marca llegida + navega al
+  municipi de la notificació, «Marca-les totes», «Carrega'n més» per cursor i
+  nota «una detecció, una notificació — mai avisos dobles». El KPI del resum
+  `notificacionsNoLlegides` ja existia (F2): ara és viu.
+- **D4 — Resend**: RES de codi nou a l'enviament (outbox+reintentos+retenció
+  90 d existents i complets): D4 només resol la DECISIÓ (sandbox + in-app
+  primer). Quan el propietari verifiqui el domini i defineixi RESEND_API_KEY a
+  Vercel (pendents #2/#3 de TASKS), els correus d'alerta surten sense tocar res.
+- **Tests** — `tests/observatori_d3d4.test.ts` (nou, sense BD, 13): defaults
+  10/10/5 + red lines (comparatorMax 2/6/6, preus, preferits Premium sense
+  límit), override PlanSetting amb fallback, helpers purs de notificació
+  (títols ca/es, clau idempotent determinista, payload tolerant), i
+  comprovacions de fitxer (topall a favorites amb gating PRIMER, missatge
+  «limit» a MapView, canal dual al cron, ruta al dispatcher, RGPD account
+  DELETE). `tests/observatori_f2.test.ts` actualitzat a D3 (10/10/5);
+  `tests/audit_v23.test.ts`: el mock de @/lib/plans s'amplia amb
+  observatoriLimitsForPlan (allowed:false → comportament de l'audit intacte).
+  Fitxer nou afegit a la matriu de ci.yml (regla v85.1).
+- **QA navegador real** (`scripts/qa_observatori_d3d4_browser.sh` + setup
+  idempotent `scripts/qa_observatori_d3d4_setup.ts`): **32 OK · 0 FALLOS** —
+  cron canal dual amb deteccions REALS sobre BCN (PRICE 2024→2025 i TENSE 0→1:
+  2 UserNotification + 1 correu outbox sandbox del mateix fet), cron
+  REEXECUTAT → 0 notificacions/deteccions noves (idempotència provada), hub ca
+  (badge «2 NO LLEGIDES», títols PRICE/TENSE, detall amb períodes, nota
+  anti-dobles, comptador 10/10, limits.comparacioMax 5 per API), clic →
+  llegida al servidor + navegació al municipi (deep-link consumit v24),
+  «marca-les totes» → pendents 0, onzena zona → 400 OBS_ZONES_LIMIT, upsert
+  amable, estrella del mapa amb RC REAL de Badalona (parcel·la ICGC
+  7393201DF3879C) → missatge de límit propi, PREMIUM: 12a zona OK (favorit
+  publicat il·limitat, red line) + 403 PLAN_REQUIRED a /api/observatori i
+  /api/observatori/notificacions, mòbil 390x844 sense overflow, 0 errors de
+  consola. Verificació visual programàtica: captura escriptori 1280×900
+  (83,7% no blanc, verd pine de marca present) i mòbil 390×844 (75,7%).
+- **Fallos preexistents** (baseline verificat amb git stash, no regressió
+  d'aquesta versió): audit_v23 «eliminació de compte» ×2 (entorn sandbox) i
+  home_premium H2 (el commit accidental 853a073 havia RESSUSCITAT
+  tailwind.config.ts, esborrat a v76 — aquest push el treu del historial amb
+  rebase i la guarda torna a verd).
+- Menú superior, plans publicats, preus Stripe, auth, esquema (cap migració
+  nova: les taules F2 ja ho cobreixen), dependències i la resta de pestanyes:
+  INTACTES. Gates: tsc 0 · eslint 0 · check_repo ✓ · build ✓ · matriu completa
+  (480 pass + els preexistents documentats).
+
 ## v87 · observatori PRO: FASE 2 (D1+D2 aprovades per Marc) — hub «Observatori» — 2027-01-01
 
 Marc aprova D1 (Opció A: pestanya hub al panell actual, consolidació aditiva)

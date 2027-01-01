@@ -46,7 +46,7 @@ jobs:
       - name: Tests unitaris i d'integració (bloquejants — un procés per fitxer)
         run: |
           set -e
-          for f in datos_fuentes unit eines exces_cartes anunci totp pdf_report audit_v23 reports_shop rental_share analisi analitza funcionalitats f4_qa email_first consulta_v47 form_contract_v48 home_premium_v49 map_kpi_v50 linguistica_v56 zmrt_v69_ter2408 entorn features_v60 geo how_full_v59 plans_fase1 plans_fase2 stats_v60 uiux_v60 zones_buscador observatori_f2; do
+          for f in datos_fuentes unit eines exces_cartes anunci totp pdf_report audit_v23 reports_shop rental_share analisi analitza funcionalitats f4_qa email_first consulta_v47 form_contract_v48 home_premium_v49 map_kpi_v50 linguistica_v56 zmrt_v69_ter2408 entorn features_v60 geo how_full_v59 plans_fase1 plans_fase2 stats_v60 uiux_v60 zones_buscador observatori_f2 observatori_d3d4; do
             echo "##[group]tests/$f.test.ts"
             bun test "tests/$f.test.ts"
             echo "##[endgroup]"

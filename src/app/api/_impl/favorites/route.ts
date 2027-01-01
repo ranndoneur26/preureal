@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireVerifiedUser, isEmailNotVerifiedError } from "@/lib/auth";
-import { planAllows } from "@/lib/plans";
+import { planAllows, observatoriLimitsForPlan } from "@/lib/plans";
 import { rateLimit } from "@/lib/rate-limit";
 import { clientIp } from "@/lib/security";
 
@@ -11,6 +11,11 @@ import { clientIp } from "@/lib/security";
  * PATCH /api/favorites           — alerta de preu: { entityKey, alertPct } (null = sense alerta; 1-50 = %)
  * DELETE /api/favorites?key=...  — elimina per entityKey
  * Requereix planAllows(features.preferits) → Premium/Pro (Fase 5/9).
+ * D3 (límits confirmats 10/10/5): els plans amb features.observatori (Pro)
+ * tenen topall de zones (MUNI) i vivendes (BUILDING) vigilades, comprovat AQUÍ
+ * al servidor perquè l'estrella del mapa no pugui saltar-se el límit de
+ * l'hub. La funcionalitat publicada de favorits (Premium, IL·LIMITADA) queda
+ * INTACTA: el topall només s'aplica quan features.observatori és actiu.
  */
 export async function GET() {
   let user;
@@ -63,6 +68,33 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "BAD_INPUT" }, { status: 400 });
   }
   const entityKey = buildingId ? `BUILDING:${buildingId}` : `MUNI:${municipalityCode}`;
+
+  // ── D3: topall de vigilàncies per als plans amb Observatori (Pro) ──
+  // Upsert amable: reintentar un favorit que ja es té NO compta plaça nova
+  // (mateixa semàntica que /api/observatori/vivendes). Els favorits EXISTENTS
+  // mai no s'esborren ni es bloquegen: només s'impedeixen altes NOVES per sobre
+  // del màxim (qui tingui més de 10 d'abans els conserva tots).
+  const obsLimits = await observatoriLimitsForPlan(plan);
+  if (obsLimits.allowed) {
+    const existing = await db.favorite.findUnique({
+      where: { userId_entityKey: { userId: user.id, entityKey } },
+      select: { id: true },
+    });
+    if (!existing) {
+      const prefix = buildingId ? "BUILDING:" : "MUNI:";
+      const count = await db.favorite.count({
+        where: { userId: user.id, entityKey: { startsWith: prefix } },
+      });
+      const max = buildingId ? obsLimits.vivendesMax : obsLimits.zonesMax;
+      if (count >= max) {
+        return NextResponse.json(
+          { error: buildingId ? "OBS_VIVENDES_LIMIT" : "OBS_ZONES_LIMIT", limit: max },
+          { status: 400 }
+        );
+      }
+    }
+  }
+
   const fav = await db.favorite.upsert({
     where: { userId_entityKey: { userId: user.id, entityKey } },
     create: { userId: user.id, entityKey, buildingId, municipalityCode, label },
