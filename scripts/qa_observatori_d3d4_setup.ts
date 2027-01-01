@@ -29,7 +29,9 @@ async function main() {
     where: { userId: user.id, entityKey: { startsWith: "MUNI:" } },
     select: { municipalityCode: true },
   });
-  const tenen = new Set(ja.map((f) => f.municipalityCode).filter(Boolean));
+  // Set<string> estricte (municipalityCode és String? a Favorite): filter(Boolean)
+  // no estreny el tipus per TS i el client Prisma regenerat exigeix string[] a notIn.
+  const tenen = new Set(ja.flatMap((f) => (f.municipalityCode !== null ? [f.municipalityCode] : [])));
   const falta = 10 - ja.length;
   if (falta > 0) {
     const mes = await db.municipality.findMany({

@@ -76,6 +76,9 @@ const db: AnyObj = {
   passwordToken: { deleteMany: fn("passwordToken.deleteMany", async () => ({})) },
   emailToken: { deleteMany: fn("emailToken.deleteMany", async () => ({})) },
   priceReport: { deleteMany: fn("priceReport.deleteMany", async () => ({})) },
+  // Observatori (F2/D2): taules RGPD noves que el DELETE de compte també esborra
+  userNotification: { deleteMany: fn("userNotification.deleteMany", async () => ({})) },
+  monthlyReport: { deleteMany: fn("monthlyReport.deleteMany", async () => ({})) },
   emailLog: { deleteMany: fn("emailLog.deleteMany", async () => ({})) },
   municipality: { findUnique: fn("municipality.findUnique", async () => null) },
   $queryRaw: fn("$queryRaw", async () => [{ usageCount: 1 }]),
@@ -633,6 +636,9 @@ describe("eliminació de compte", () => {
     // dins la transacció s'han executat subscription.deleteMany i subscriptionUsage.deleteMany
     expect(hasCall("subscription.deleteMany")).toBe(true);
     expect(hasCall("subscriptionUsage.deleteMany")).toBe(true);
+    // RGPD Observatori (v87 F2): notificacions in-app i informes mensuals tampoc sobreviuen al compte
+    expect(hasCall("userNotification.deleteMany")).toBe(true);
+    expect(hasCall("monthlyReport.deleteMany")).toBe(true);
     expect(lastCall("revokeSessions")).toBeDefined();
     expect(lastCall("user.delete")).toBeDefined();
   });

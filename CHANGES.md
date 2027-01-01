@@ -2,6 +2,27 @@
 
 Data: 2026-11-03 · Base: v0.5.0 (v9) + alineació d'arquitectura + Fase 1 completa
 
+## v88.1 · hotfix CI+Vercel: error de tipus al QA D3/D4 i mock audit_v23 incomplet — 2027-01-01
+
+El push de v88 (e74091a) va fer fallar el CI al pas **Typecheck** i el build de
+Vercel (`next build` també tipa — no hi ha `ignoreBuildErrors`): la web es va
+quedar a v86 i les rutes `/api/observatori*` responien 404. Arrels: el gate
+local del v88 va passar amb un client Prisma **obsolet** al sandbox; el client
+regenerat (CI: `npm install` → `prisma generate`; Vercel: igual al build) el
+va destapar.
+
+- **Fix del tipus** (`scripts/qa_observatori_d3d4_setup.ts:36`): el Set venia de
+  `Favorite.municipalityCode` (`String?`) i `filter(Boolean)` no estreny el
+  tipus → `notIn` rebia `(string | null)[]` (exigeix `string[]`). Ara `flatMap`
+  amb `!== null` → `Set<string>` estricte, sense `as` ni casts.
+- **audit_v23**: el DELETE de compte v87 esborra `userNotification` i
+  `monthlyReport`, però el mock no les tenia → 2 tests KO que el CI no va
+  arribar a veure (va morir abans, al Typecheck). Mock ampliat de veritat i
+  assercions RGPD noves: les taules de l'observatori tampoc sobreviuen al compte.
+- **Gates amb client regenerat**: tsc 0 · eslint 0 · check_repo ✓ · matriu
+  36/36 fitxers (audit_v23 36/36) · audit ✓ · `next build` ✓.
+- Cap canvi d'app, esquema, rutes ni dependències (només el script de QA i el test).
+
 ## v88 · observatori PRO: D3+D4 — límits 10/10/5 confirmats + canal in-app de notificacions — 2027-01-01
 
 Marc fa seves D3 i D4 tal com proposava l'informe F1: D3 = límits del PRD (10
