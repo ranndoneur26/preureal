@@ -92,7 +92,7 @@ El build no necessita cap configuració addicional:
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | OAuth (redirect URI: `https://DOMINI/api/auth/google/callback`) | Opcional |
 | `GOOGLE_REDIRECT_URI` | només si cal sobreescriure la redirect URI de Google | Opcional |
 | `RESEND_API_KEY` / `MAIL_FROM` | correus reals (sense: sandbox a EmailLog)  | Opcional    |
-| `CRON_SECRET`            | protegeix els cron de Vercel: `/api/cron/emails` (manteniment diari de correu) i `/api/cron/ine` (refresc trimestral INE) | Recomanada |
+| `CRON_SECRET`            | protegeix els cron de Vercel: `/api/cron/emails`, `/api/cron/ine` i la resta de crons del `vercel.json` (manteniment diari de correu, alertes amb canal in-app D4, refresc trimestral INE, i el cron mensual de l'informe de l'Observatori D5 que corre el dia 1; si el pla Hobby no l'executa, l'informe es genera igualment al primer accés de l'usuari) | Recomanada |
 | `EMAILLOG_RETENTION_DAYS` | dies de retenció del log de correus (90 per defecte) | Opcional |
 | `MAINTENANCE_MODE`      | `true` activa el bloqueig de pàgines (307 → /mantenimiento); buit o `false` = web normal | Opcional |
 | `MAINTENANCE_KEY`       | clau d'accés de dev (si no existeix: `preureal-dev-2026`); entra amb `https://www.preureal.com/?acceso=LA_TEVA_CLAU` | Opcional |

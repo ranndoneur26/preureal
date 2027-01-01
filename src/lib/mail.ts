@@ -40,7 +40,7 @@ export function mailProvider(): "resend" | "sandbox" {
 }
 
 /** Tipo de correo (telemetría EmailLog). */
-export type MailType = "WELCOME" | "VERIFY" | "RESET" | "RECEIPT" | "GENERIC" | "DIGEST" | "ALERT" | "MAGIC_LINK";
+export type MailType = "WELCOME" | "VERIFY" | "RESET" | "RECEIPT" | "GENERIC" | "DIGEST" | "ALERT" | "MAGIC_LINK" | "INFORME";
 
 /**
  * P0: los correos de verificación/restablecimiento llevan el token en la URL
@@ -551,5 +551,53 @@ export function alertaMail(items: AlertaEntry[], locale: "ca" | "es") {
   const body = ca
     ? `<p>El cron diari de Preureal ha detectat canvis a les FONTS OFICIALS que tens vigilades (fiances Incasòl via habitatge.gencat.cat, àrees tensades DOGC, IRAV/INE):</p><table style="width:100%;border-collapse:collapse">${rows}</table><p style="font-size:12px;color:#777">Reps aquest avís perquè tens alertes actives. Gestiona-les al panell → Alertes. Recorda: és una comparació estadística, no és una taxació.</p>`
     : `<p>El cron diario de Preureal ha detectado cambios en las FUENTES OFICIALES que tienes vigiladas (fianzas Incasòl via habitatge.gencat.cat, áreas tensadas DOGC, IRAV/INE):</p><table style="width:100%;border-collapse:collapse">${rows}</table><p style="font-size:12px;color:#777">Recibes este aviso porque tienes alertas activas. Gestiónalas en el panel → Alertas. Recuerda: es una comparación estadística, no es una tasación.</p>`;
+  return { subject: `${BRAND} — ${title}`, html: layout(title, body, locale) };
+}
+
+// ── D5 (Observatori): correu RESUM de l'informe mensual ──────────────────────
+// NO adjunta el PDF: és un resum amb ENLLAÇ directe a l'informe dins de
+// l'Observatori (el PDF es baixa amb sessió, regenerat sota demanda — mai
+// documents amb dades personals viatjant per correu). Mateixa decisió que D4:
+// el canal in-app és independent del provider i en mode sandbox la fila queda
+// "logged" a l'outbox (visible a l'admin) fins que hi hagi RESEND_API_KEY.
+export interface InformeMailInput {
+  /** "desembre de 2026" (periodeLabel de lib/observatori-informe) */
+  periodeText: string;
+  zones: number;
+  vivendes: number;
+  fets: number;
+  /** null = cap fet detectat (SENSE_NOVETATS) */
+  lloguerMitja: number | null;
+  senseNovetats: boolean;
+}
+
+export function informeMail(input: InformeMailInput, locale: "ca" | "es") {
+  const ca = locale === "ca";
+  const title = ca
+    ? `Informe mensual de l'Observatori — ${input.periodeText}`
+    : `Informe mensual del Observatorio — ${input.periodeText}`;
+  const url = `${getSiteUrlOrigin()}/#/panell?tab=observatori`;
+  const mitja =
+    input.lloguerMitja != null
+      ? ca
+        ? `Lloguer mitjà de les teves zones: <b>${Math.round(input.lloguerMitja).toLocaleString("ca-ES")} €/mes</b>.`
+        : `Alquiler medio de tus zonas: <b>${Math.round(input.lloguerMitja).toLocaleString("ca-ES")} €/mes</b>.`
+      : "";
+  const estat = input.senseNovetats
+    ? ca
+      ? "Aquest mes el seguiment diari <b>no ha detectat cap novetat</b> a les teves zones — l'informe t'ho detalla sense farciment."
+      : "Este mes el seguimiento diario <b>no ha detectado ninguna novedad</b> en tus zonas — el informe te lo detalla sin relleno."
+    : ca
+      ? `Aquest mes s'han detectat <b>${input.fets} fet${input.fets > 1 ? "s" : ""}</b> a les teves zones (preu oficial, zona tensionada o normativa).`
+      : `Este mes se han detectado <b>${input.fets} hecho${input.fets > 1 ? "s" : ""}</b> en tus zonas (precio oficial, zona tensionada o normativa).`;
+  const body = ca
+    ? `<p>Hola: el teu informe mensual de l'Observatori de <b>${input.periodeText}</b> ja és a punt dins del panell.</p>
+<p>${estat} ${mitja} Vigiles ${input.zones} zona${input.zones !== 1 ? "es" : ""} i ${input.vivendes} vivenda${input.vivendes !== 1 ? "es" : ""}.</p>
+<p><a href="${url}" style="display:inline-block;margin-top:8px;background:#e8673c;color:#fff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:600">Obre l'informe a l'Observatori</a></p>
+<p style="font-size:12px;color:#777">Un informe per mes, amb l'històric consultable i la comparació amb l'anterior. Les dades provenen de fonts oficials (Incasòl, DOGC, INE) i el PDF es regenera sota demanda.</p>`
+    : `<p>Hola: tu informe mensual del Observatorio de <b>${input.periodeText}</b> ya está listo dentro del panel.</p>
+<p>${estat} ${mitja} Vigilas ${input.zones} zona${input.zones !== 1 ? "s" : ""} y ${input.vivendes} vivienda${input.vivendes !== 1 ? "s" : ""}.</p>
+<p><a href="${url}" style="display:inline-block;margin-top:8px;background:#e8673c;color:#fff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:600">Abre el informe en el Observatorio</a></p>
+<p style="font-size:12px;color:#777">Un informe por mes, con el histórico consultable y la comparación con el anterior. Los datos provienen de fuentes oficiales (Incasol, DOGC, INE) y el PDF se regenera bajo demanda.</p>`;
   return { subject: `${BRAND} — ${title}`, html: layout(title, body, locale) };
 }

@@ -2,6 +2,69 @@
 
 Data: 2026-11-03 · Base: v0.5.0 (v9) + alineació d'arquitectura + Fase 1 completa
 
+## v89 · observatori PRO: D5 — informe PDF mensual personalitzat — 2027-01-01
+
+D5 tal com la definia l'informe F1 (§6.5/F5): un informe per usuari i mes TANCAT
+amb les seccions A-F del PRD, generat els dies 1-3 (mateixa convenció que el
+resum mensual de preferits) o PERESA al primer accés del mes, amb històric
+consultable, comparació amb l'anterior, estat SENSE_NOVETATS explícit (mai
+farciment) i PDF amb la identitat i el motor existents. Cap migració nova
+(MonthlyReport ja existeix de v87; ara s'omple de veritat).
+
+- **Llibreria pura** (`lib/observatori-informe.ts`): períodes del mes tancat
+  (periodeInforme/periodeBounds/periodePrev), etiquetes ca/es, seccions A-F
+  (buildInforme: resum executiu amb els FETS del mes del PriceAlertLog del
+  seguiment diari, evolució de zones amb variació interanual, comparativa
+  ESTADÍSTICA — mai «més barat = millor oportunitat»—, normativa i àrees
+  tensionades, vivendes amb refcat, comparació amb l'anterior via summaryJson
+  previ), lectura segura (parseInformeSummary mai llança) i SENSE_NOVETATS
+  explícit quan no hi ha fets.
+- **PDF regenerat sota demanda** (`lib/observatori-report.ts`, pur): pdf-lib +
+  identitat PreuReal REUTILITZADA (paleta i winAnsi exportats de pdf-report.ts,
+  cap estil nou); portada amb estat del mes, KPIs, fets amb badges, barres
+  comparatives a escala del màxim, metodologia i avís (no assessorament). Els
+  BYTES no s'emmagatzemen enlloc: el summaryJson immutable reconstrueix el
+  document sempre (decisió D2 de l'informe F1).
+- **Muntatge BD** (`lib/observatori-generate.ts`): ensureMonthlyReport
+  idempotent (@@unique [userId, period]; P2002 = «ja existeix», mai error);
+  als usuaris sense res vigilat NO se'ls genera res (regla del PRD); en crear
+  un informe NOU escriu UserNotification kind=INFORME (idempotencyKey
+  obsnotif:usuari:USER:usuari:INFORME:període, url /panell?tab=observatori)
+  i encola el correu resum a l'outbox (EmailLog type=INFORME, idempotencyKey
+  informe:usuari:període, lliurament en la mateixa passada amb resend, «logged»
+  en sandbox — mateix patró D4 del cron d'alertes, un informe → un correu i una
+  notificació, mai dobles).
+- **Rutes** (dispatcher regenerat, check_repo sense drift): GET
+  /api/observatori/informes (històric 24 mesos + generació PERESA del mes
+  tancat + ?periode=YYYY-MM&format=pdf amb rateLimit, 404 si no existeix i
+  410 si el summary és il·legible — mai PDF inventat) i GET
+  /api/cron/observatori-informes (CRON_SECRET/rateLimit, guàrdia dies 1-3,
+  ?force=1 amb secret per a proves, usuaris PRO verificats amb observatori
+  actiu). vercel.json: +1 cron (dia 1, 04:30 UTC) — ⚠️ si el pla Hobby no
+  l'executa, la generació peresa cobreix el mateix resultat (la funcionalitat
+  NO depèn del cron).
+- **Hub** (PanelView): targeta «Informes mensuals» amb històric (període
+  ca/es, badge «Sense novetats»/N fets, comptadors, mitjana) i botó PDF; la
+  càrrega es fa en paral·lel amb resum/zones/vivendes/notificacions; nota del
+  resum superior actualitzada (cita l'últim informe real, no «futura fase»).
+- **Correu** (mail.ts): informeMail ca/es amb CTA a l'Observatori — resum amb
+  enllaç, MAI adjunt amb dades personals; MailType +INFORME.
+- **QA real** (scripts/qa_observatori_d5_{check,fets}.ts +
+  qa_observatori_d5_browser.sh, contra PG local amb dades reals): informe
+  2026-12 de l'admin amb 10 zones i 1 vivenda REALS; camí SENSE_NOVETATS i
+  camí OK amb fet PRICE de BCN (fet real del seguiment, mogut al període i
+  restaurat després); PDF verificat (4 pàgines, text complet A-F, cap pàgina
+  buida per cobertura de tinta); navegador 30/30 (cron dia 1 genera + idempotent
+  reexecutat, notificació INFORME al feed, targeta i PDF correctes, 400
+  període invàlid, 404 inexistent, Premium 403, sense sessió 401, mòbil sense
+  overflow).
+- **Fix incidental**: l'etiqueta dels fets cercava codis de 5 dígits i els
+  municipis d'aquesta app en porten 6 (Idescat) — el fet deia «080193» en
+  comptes de «Barcelona»; corregit a {5,6}.
+- Tests: observatori_d5 nou (19, sense BD) + matriu CI (ara 37 fitxers).
+- Gates: tsc 0 · eslint 0 · check_repo ✓ · matriu 37/37 · next build ✓.
+- Menú/plans publicats/auth/esquema (CAP migració nova)/dependències INTACTES.
+
 ## v88.1 · hotfix CI+Vercel: error de tipus al QA D3/D4 i mock audit_v23 incomplet — 2027-01-01
 
 El push de v88 (e74091a) va fer fallar el CI al pas **Typecheck** i el build de

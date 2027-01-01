@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "@/components/app-context";
 import { useUserPlan } from "@/hooks/use-user-plan";
 import { diffPlanKeys, labelForDiffKey, dataNote, type PlanIdLite, type PlanShapeLite } from "@/lib/plan-change";
+import { periodeLabel } from "@/lib/observatori-informe";
 import { User, CreditCard, History, Star, GitCompare, FileText, Shield, Trash2, Settings, BadgeCheck, MailWarning, Download, ExternalLink, Search, BookOpen, Check, X as XIcon, AlertCircle, Lock, Fingerprint, Bell, Scale, Telescope, Building2, MapPin, Pencil, Plus, Euro } from "lucide-react";
 
 interface BillingData {
@@ -86,6 +87,8 @@ export default function PanelView() {
   const [obsNotifs, setObsNotifs] = useState<any[] | null>(null);
   const [obsNotifsPendents, setObsNotifsPendents] = useState(0);
   const [obsNotifsMes, setObsNotifsMes] = useState(false);
+  // D5 — informe mensual personalitzat (MonthlyReport): històric + baixada PDF.
+  const [obsInformes, setObsInformes] = useState<any[] | null>(null);
   const [obsLocked, setObsLocked] = useState(false);
   const [obsBusy, setObsBusy] = useState(false);
   const [obsMsg, setObsMsg] = useState<string | null>(null);
@@ -195,11 +198,12 @@ export default function PanelView() {
     // 403 PLAN_REQUIRED (Pro exclusiu, PRD §10) → pestaña blocada amb teaser,
     // mateix patró v5 que preferits/alertes (mai una llista buida que confon).
     if (tabId === "observatori" && obsSummary === null) {
-      const [s, z, v, n] = await Promise.all([
+      const [s, z, v, n, inf] = await Promise.all([
         j("/api/observatori"),
         j("/api/observatori/zones"),
         j("/api/observatori/vivendes"),
         j("/api/observatori/notificacions?take=10"),
+        j("/api/observatori/informes"),
       ]);
       if (s?.status === 403) {
         setObsLocked(true); setObsSummary({ blocked: true });
@@ -212,6 +216,9 @@ export default function PanelView() {
           setObsNotifsPendents(n.d.pendents ?? 0);
           setObsNotifsMes(Boolean(n.d.mes));
         }
+        // D5: la llista arriba amb generació peresa ja feta al servidor
+        if (inf?.ok && inf.d) setObsInformes(inf.d.informes || []);
+        else setObsInformes([]);
       } else {
         setObsSummary({ error: true });
       }
@@ -2137,11 +2144,11 @@ export default function PanelView() {
                     </div>
                   </div>
                 </div>
-                {/* Informe mensual (F5 el generarà; avui cita l'estat real) */}
+                {/* Informe mensual (D5: real — generat peresa/cron, històric consultable) */}
                 <p className="mt-3 text-xs text-stone leading-relaxed">
                   {locale === "ca"
-                    ? `Informe mensual personalitzat: ${obsSummary?.ultimInforme ? `últim generat el ${obsDate(obsSummary.ultimInforme.createdAt)}` : "el primer es generarà quan la fase d'informes estigui activa"}. Les dates venen de les importacions oficials (Incasòl, INE).`
-                    : `Informe mensual personalizado: ${obsSummary?.ultimInforme ? `último generado el ${obsDate(obsSummary.ultimInforme.createdAt)}` : "el primero se generará cuando la fase de informes esté activa"}. Las fechas provienen de las importaciones oficiales (Incasol, INE).`}
+                    ? `Informe mensual personalitzat: ${obsSummary?.ultimInforme ? `últim generat el ${obsDate(obsSummary.ultimInforme.createdAt)} (${obsSummary.ultimInforme.period})` : "el primer es genera al teu primer accés del mes vinent"}. Un informe per mes, amb comparació amb l'anterior i baixada en PDF. Les dates venen de les importacions oficials (Incasòl, INE).`
+                    : `Informe mensual personalizado: ${obsSummary?.ultimInforme ? `último generado el ${obsDate(obsSummary.ultimInforme.createdAt)} (${obsSummary.ultimInforme.period})` : "el primero se genera en tu primer acceso del mes próximo"}. Un informe por mes, con comparación con el anterior y descarga en PDF. Las fechas provienen de las importaciones oficiales (Incasol, INE).`}
                 </p>
               </div>
 
@@ -2213,6 +2220,83 @@ export default function PanelView() {
                     ? "Una detecció, una notificació: mai avisos dobles entre el correu i aquí. Els canvis només provenen de fonts oficials (Incasòl, DOGC, INE)."
                     : "Una detección, una notificación: nunca avisos dobles entre el correo y aquí. Los cambios solo provienen de fuentes oficiales (Incasol, DOGC, INE)."}
                 </p>
+              </div>
+
+              {/* INFORMES MENSUALS (D5 — MonthlyReport: històric + PDF regenerat
+                  sota demanda; generació peresa al servidor al primer accés del
+                  mes, cron mensual els dies 1-3 com a passada proactiva). */}
+              <div className="bg-card rounded-2xl border border-line p-6">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h3 className="font-bold flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-pine" />
+                    {locale === "ca" ? "Informes mensuals" : "Informes mensuales"}
+                  </h3>
+                  <span className="text-xs text-stone">
+                    {locale === "ca" ? "Un per mes · històric i PDF" : "Uno por mes · histórico y PDF"}
+                  </span>
+                </div>
+                {obsInformes === null ? (
+                  <p className="text-sm text-stone mt-3">…</p>
+                ) : obsInformes.length === 0 ? (
+                  <p className="text-sm text-stone mt-3 leading-relaxed">
+                    {locale === "ca"
+                      ? "Encara no tens cap informe. Entra el mes vinent (o vigila alguna zona ara) i el primer es generarà sols, amb el resum del mes tancat: canvis de preu, normativa i vivendes."
+                      : "Aún no tienes ningún informe. Entra el mes próximo (o vigila alguna zona ahora) y el primero se generará solo, con el resumen del mes cerrado: cambios de precio, normativa y viviendas."}
+                  </p>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    {obsInformes.map((inf: any) => (
+                      <div
+                        key={inf.periode}
+                        className="border border-sand2 rounded-xl p-3 flex items-center justify-between gap-3 flex-wrap"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <b className="text-sm capitalize">
+                              {(() => {
+                                // "2026-12" → "desembre de 2026" (font única del backend)
+                                try {
+                                  return periodeLabel(inf.periode, locale === "es" ? "es" : "ca");
+                                } catch {
+                                  return inf.periode;
+                                }
+                              })()}
+                            </b>
+                            <span
+                              className={`text-[10px] font-bold uppercase tracking-wide rounded-full px-2 py-0.5 border ${
+                                inf.status === "SENSE_NOVETATS"
+                                  ? "bg-cream text-stone border-line"
+                                  : "bg-embersoft text-ember3 border-emberline"
+                              }`}
+                            >
+                              {inf.status === "SENSE_NOVETATS"
+                                ? locale === "ca" ? "Sense novetats" : "Sin novedades"
+                                : locale === "ca" ? `${inf.fets} fet${inf.fets > 1 ? "s" : ""}` : `${inf.fets} hecho${inf.fets > 1 ? "s" : ""}`}
+                            </span>
+                          </div>
+                          <span className="block text-xs text-stone mt-0.5">
+                            {inf.zones} {locale === "ca" ? "zones" : "zonas"} · {inf.vivendes} {locale === "ca" ? "vivendes" : "viviendas"}
+                            {inf.lloguerMitja != null &&
+                              ` · ${locale === "ca" ? "mitjana" : "media"} ${Number(inf.lloguerMitja).toLocaleString(locale === "es" ? "es-ES" : "ca-ES")} €/${locale === "ca" ? "mes" : "mes"}`}
+                            {" · "}{obsDate(inf.creat)}
+                          </span>
+                        </div>
+                        <a
+                          href={`/api/observatori/informes?periode=${encodeURIComponent(inf.periode)}&format=pdf`}
+                          className="px-3 py-1.5 rounded-lg bg-pine text-white text-xs font-bold hover:opacity-90 flex items-center gap-1.5"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          PDF
+                        </a>
+                      </div>
+                    ))}
+                    <p className="text-xs text-stone leading-relaxed">
+                      {locale === "ca"
+                        ? "Cada PDF es regenera sota demanda des del resum del mes (immutable): el document sempre és reconstruïble i l'històric no canvia. L'informe del mes tancat es genera els dies 1-3 (o al teu primer accés)."
+                        : "Cada PDF se regenera bajo demanda desde el resumen del mes (inmutable): el documento siempre es reconstruible y el histórico no cambia. El informe del mes cerrado se genera los días 1-3 (o en tu primer acceso)."}
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* ZONES VIGILADES (Favorite MUNI enriquit) */}

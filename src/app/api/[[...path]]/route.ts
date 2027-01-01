@@ -66,6 +66,7 @@ import * as h_cron_emails from "../_impl/cron/emails/route";
 import * as h_cron_entorn from "../_impl/cron/entorn/route";
 import * as h_cron_history_ttl from "../_impl/cron/history-ttl/route";
 import * as h_cron_ine from "../_impl/cron/ine/route";
+import * as h_cron_observatori_informes from "../_impl/cron/observatori-informes/route";
 import * as h_cron_rental_share from "../_impl/cron/rental-share/route";
 import * as h_email_status from "../_impl/email-status/route";
 import * as h_estima from "../_impl/estima/route";
@@ -82,6 +83,7 @@ import * as h_lookup from "../_impl/lookup/route";
 import * as h_lookup_refcat from "../_impl/lookup-refcat/route";
 import * as h_municipalities from "../_impl/municipalities/route";
 import * as h_observatori from "../_impl/observatori/route";
+import * as h_observatori_informes from "../_impl/observatori/informes/route";
 import * as h_observatori_notificacions from "../_impl/observatori/notificacions/route";
 import * as h_observatori_vivendes from "../_impl/observatori/vivendes/route";
 import * as h_observatori_zones from "../_impl/observatori/zones/route";
@@ -180,6 +182,7 @@ const TABLE: Array<{ seg: string[]; h: Record<string, Handler | unknown> }> = [
   { seg: ["cron", "entorn"], h: h_cron_entorn },
   { seg: ["cron", "history-ttl"], h: h_cron_history_ttl },
   { seg: ["cron", "ine"], h: h_cron_ine },
+  { seg: ["cron", "observatori-informes"], h: h_cron_observatori_informes },
   { seg: ["cron", "rental-share"], h: h_cron_rental_share },
   { seg: ["email-status"], h: h_email_status },
   { seg: ["estima"], h: h_estima },
@@ -196,6 +199,7 @@ const TABLE: Array<{ seg: string[]; h: Record<string, Handler | unknown> }> = [
   { seg: ["lookup-refcat"], h: h_lookup_refcat },
   { seg: ["municipalities"], h: h_municipalities },
   { seg: ["observatori"], h: h_observatori },
+  { seg: ["observatori", "informes"], h: h_observatori_informes },
   { seg: ["observatori", "notificacions"], h: h_observatori_notificacions },
   { seg: ["observatori", "vivendes"], h: h_observatori_vivendes },
   { seg: ["observatori", "zones"], h: h_observatori_zones },

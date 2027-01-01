@@ -11,14 +11,14 @@ import { NORM_FACTS } from "./analitza";
  * oficial s'ho diu explícitament (— o «no disponible») i mai s'inventa.
  */
 
-const DARK = rgb(0.059, 0.18, 0.129);   // #0f2e21
-const ACCENT = rgb(0.91, 0.4, 0.235);   // #e8673c
-const GRAY = rgb(0.42, 0.45, 0.42);
-const LIGHT = rgb(0.96, 0.95, 0.93);
-const WHITE = rgb(1, 1, 1);
+export const DARK = rgb(0.059, 0.18, 0.129);   // #0f2e21
+export const ACCENT = rgb(0.91, 0.4, 0.235);   // #e8673c
+export const GRAY = rgb(0.42, 0.45, 0.42);
+export const LIGHT = rgb(0.96, 0.95, 0.93);
+export const WHITE = rgb(1, 1, 1);
 const BAND = rgb(0.87, 0.85, 0.94);     // lila suau per a la banda P25-P75
-const W = 595; // A4
-const H = 842;
+export const W = 595; // A4
+export const H = 842;
 export const REPORT_PAGES = 10; // v45: +1 pàgina «Anàlisi del mercat» (v42 sèries creuades)
 
 // v79 — marcs legals de l'actualització de renda, font única NORM_FACTS
