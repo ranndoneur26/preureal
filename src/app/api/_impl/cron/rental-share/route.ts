@@ -4,6 +4,7 @@ import {
   importIncasolFlux,
   recalcRentalShare,
 } from "@/lib/rental-share";
+import { recalcOpportunityScores } from "@/lib/oportunitat-data";
 
 export const maxDuration = 60;
 
@@ -15,6 +16,9 @@ export const maxDuration = 60;
  *  1. CENS      — reimporta la taula censal Idescat (refinestrament idempotent)
  *  2. FLUX      — reimporta el flux anual de fiances SODA qww9-bvhh
  *  3. RECALC    — recalcula RentalShareObservation per als 947 municipis
+ *  4. IOC (v93) — recalcula OpportunityScore (Detector d'Oportunitats) amb les
+ *                 dades acabades d'actualitzar: el moment natural, just després
+ *                 de la ingesta (mateix patró que recalcRentalShare).
  * Els components pendents (fiances vigentes, parc catastral) s'activen via
  * /api/admin/import-rental-share quan les fonts oficials publiquin dades.
  * Auth: si CRON_SECRET està definit exigeix `Authorization: Bearer $CRON_SECRET`.
@@ -47,6 +51,16 @@ export async function GET(req: Request) {
   if (!stoppedEarly) {
     steps.recalc = await recalcRentalShare("system:cron");
     if (Date.now() - started > BUDGET_MS) stoppedEarly = true;
+  }
+
+  // 4) v93 — Recàlcul de l'IOC (Detector d'Oportunitats) amb les dades fresques.
+  //     Mai no tomba el cron de rental-share: es registra i continua.
+  if (!stoppedEarly) {
+    try {
+      steps.ioc = await recalcOpportunityScores("system:cron");
+    } catch (e) {
+      steps.ioc = { ok: false, error: String(e) };
+    }
   }
 
   const ok = Object.values(steps).every((s) => (s as { ok: boolean })?.ok !== false);

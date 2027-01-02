@@ -20,6 +20,8 @@ import * as h_admin_import_demografia from "../_impl/admin/import-demografia/rou
 import * as h_admin_import_ine from "../_impl/admin/import-ine/route";
 import * as h_admin_import_rental_share from "../_impl/admin/import-rental-share/route";
 import * as h_admin_imports from "../_impl/admin/imports/route";
+import * as h_admin_oportunitats from "../_impl/admin/oportunitats/route";
+import * as h_admin_oportunitats_recalc from "../_impl/admin/oportunitats/recalc/route";
 import * as h_admin_plan_settings from "../_impl/admin/plan-settings/route";
 import * as h_admin_reports from "../_impl/admin/reports/route";
 import * as h_admin_seed_aid from "../_impl/admin/seed-aid/route";
@@ -87,6 +89,9 @@ import * as h_observatori_informes from "../_impl/observatori/informes/route";
 import * as h_observatori_notificacions from "../_impl/observatori/notificacions/route";
 import * as h_observatori_vivendes from "../_impl/observatori/vivendes/route";
 import * as h_observatori_zones from "../_impl/observatori/zones/route";
+import * as h_oportunitats from "../_impl/oportunitats/route";
+import * as h_oportunitats_comparador from "../_impl/oportunitats/comparador/route";
+import * as h_oportunitats_ranking from "../_impl/oportunitats/ranking/route";
 import * as h_plans from "../_impl/plans/route";
 import * as h_provenance from "../_impl/provenance/route";
 import * as h_rental_share from "../_impl/rental-share/route";
@@ -118,6 +123,7 @@ import * as h_export_code from "../_impl/export/[code]/route";
 import * as h_indicators_muni_code from "../_impl/indicators/muni/[code]/route";
 import * as h_municipalities_code from "../_impl/municipalities/[code]/route";
 import * as h_normativa_code from "../_impl/normativa/[code]/route";
+import * as h_oportunitats_muni_code from "../_impl/oportunitats/muni/[code]/route";
 
 type Ctx = { params: Promise<Record<string, string>> };
 type Handler = (req: NextRequest, ctx: Ctx) => Promise<Response> | Response;
@@ -137,6 +143,8 @@ const TABLE: Array<{ seg: string[]; h: Record<string, Handler | unknown> }> = [
   { seg: ["admin", "import-ine"], h: h_admin_import_ine },
   { seg: ["admin", "import-rental-share"], h: h_admin_import_rental_share },
   { seg: ["admin", "imports"], h: h_admin_imports },
+  { seg: ["admin", "oportunitats"], h: h_admin_oportunitats },
+  { seg: ["admin", "oportunitats", "recalc"], h: h_admin_oportunitats_recalc },
   { seg: ["admin", "plan-settings"], h: h_admin_plan_settings },
   { seg: ["admin", "reports"], h: h_admin_reports },
   { seg: ["admin", "seed-aid"], h: h_admin_seed_aid },
@@ -204,6 +212,9 @@ const TABLE: Array<{ seg: string[]; h: Record<string, Handler | unknown> }> = [
   { seg: ["observatori", "notificacions"], h: h_observatori_notificacions },
   { seg: ["observatori", "vivendes"], h: h_observatori_vivendes },
   { seg: ["observatori", "zones"], h: h_observatori_zones },
+  { seg: ["oportunitats"], h: h_oportunitats },
+  { seg: ["oportunitats", "comparador"], h: h_oportunitats_comparador },
+  { seg: ["oportunitats", "ranking"], h: h_oportunitats_ranking },
   { seg: ["plans"], h: h_plans },
   { seg: ["provenance"], h: h_provenance },
   { seg: ["rental-share"], h: h_rental_share },
@@ -235,6 +246,7 @@ const TABLE: Array<{ seg: string[]; h: Record<string, Handler | unknown> }> = [
   { seg: ["indicators", "muni", ":code"], h: h_indicators_muni_code },
   { seg: ["municipalities", ":code"], h: h_municipalities_code },
   { seg: ["normativa", ":code"], h: h_normativa_code },
+  { seg: ["oportunitats", "muni", ":code"], h: h_oportunitats_muni_code },
 ];
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;

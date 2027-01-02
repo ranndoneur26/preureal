@@ -38,7 +38,8 @@ export type DiffKey =
   | "evolucioTemporal"
   | "comparativaTerritorial"
   | "observatori"
-  | "simuladorInversio";
+  | "simuladorInversio"
+  | "oportunitats";
 
 /** Etiquetas [ca, es] de cada capacidad que puede cambiar entre planes. */
 export const DIFF_LABELS: Record<DiffKey, [string, string]> = {
@@ -94,6 +95,10 @@ export const DIFF_LABELS: Record<DiffKey, [string, string]> = {
   simuladorInversio: [
     "Simulador d'inversió inmobiliària (yield bruta i neta)",
     "Simulador de inversión inmobiliaria (yield bruta y neta)",
+  ],
+  oportunitats: [
+    "Detector d'Oportunitats de Captació (IOC, radar i comparador)",
+    "Detector de Oportunidades de Captación (IOC, radar y comparador)",
   ],
 };
 

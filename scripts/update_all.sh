@@ -130,6 +130,17 @@ if rent < 600: print("  ⚠ Pocos municipios con alquiler — revisa los Excels"
 if tense < 100: print("  ⚠ Menos de 100 zonas tensadas — ¿listas DOGC desactualizadas?")
 PY
 
+# --- 5. Recálculo del IOC (v93 Detector d'Oportunitats) -----------------------
+# Amb les dades fresques (fiances + contractes + tensió) es recalculen els
+# OpportunityScore dels 947 municipis. Idempotent (upsert per municipi+període);
+# si la taula encara no existeix (migració pendent d'aplicar) s'avisa i segueix.
+echo "» [5/5] Recalculando IOC (Detector d'Oportunitats)..."
+if npx tsx scripts/recalc_oportunitats.ts 2>/dev/null; then
+  echo "  ✓ IOC recalculado"
+else
+  echo "  ℹ IOC no recalculado (¿migración 20270102140000 aplicada?). Se puede lanzar luego: POST /api/admin/oportunitats/recalc"
+fi
+
 if curl -sf -m 5 http://localhost:3000/api/health >/dev/null 2>&1; then
   echo "  ✓ Servidor en marcha — /api/health responde"
   curl -s -m 5 http://localhost:3000/api/health | head -c 400; echo

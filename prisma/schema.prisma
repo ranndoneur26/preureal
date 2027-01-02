@@ -686,3 +686,64 @@ model MonthlyReport {
   @@unique([userId, period])
   @@index([userId])
 }
+
+// ─── v93 — Detector d'Oportunitats de Captació per Municipi (mòdul PRO) ───────
+// Migració ADDITIVA: cap taula existent no es toca. Decisions D1–D4 de l'audit
+// de FASE 0 aprovades per Marc («todas», 2027-01-02). Dues taules NOVES:
+//
+//   OpportunityScore — resultats del PRECÀLCUL de l'índex IOC 0–100 (motor
+//     pur src/lib/oportunitat-ioc.ts). Escriu el cron/script de recàlcul (cap
+//     càlcul per visita: radar/ranking/fitxa/PDF sempre llegeixen d'aquí).
+//     Únic per (municipi, període, metodologia): una publicació nova crea el
+//     període nou, l'historial es conserva; canvis de pesos a l'admin NO són
+//     retroactius (cada fila congela weightsUsed + methodologyVersion).
+//     municipalityCode és un enllaç LÒGIC amb Municipality.code (sense FK,
+//     mateixa convenció que StatObservation/RentalShareObservation).
+//
+//   OpportunityConfig — UNA fila activa amb els pesos A–F (sumen 100),
+//     llindars de bandes, mínims de confiança/coberta/contractes i versió de
+//     metodologia. Editable des de l'admin amb AuditLog (mai retroactiu).
+model OpportunityScore {
+  id                 String   @id @default(cuid())
+  municipalityCode   String // enllaç lògic amb Municipality.code (6 dígits)
+  period             String // període de referència del càlcul ("2025")
+  ioc                Float? // 0–100 (null = sense cap preu publicable)
+  iocA               Float? // desgloss per lletra (0–100, null = no disponible)
+  iocB               Float?
+  iocC               Float?
+  iocD               Float?
+  iocE               Float?
+  iocF               Float?
+  weightsUsed        String // JSON {"A":25,"B":25,...} pesos efectius (redistribuïts)
+  coverageW          Float // % de pes amb dada (0–100)
+  confidence         Float // 0–1 — SEMPRE separada de l'IOC i visible
+  dataStatus         String // OK | ESTIMACIO_COMARCA | PREU_NO_ACTUALITZAT | VOLUM_BAIX | DADES_INSUFICIENTS | NO_DATA
+  band               String? // ALTA | MITJANA | BAIXA | null (sense banda: confiança insuficient)
+  resultJson         String // JSON complet del motor (subs traçables, meta, senyals)
+  methodologyVersion String   @default("1.0")
+  runId              String? // ImportRun.id del recàlcul que va escriure la fila
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@unique([municipalityCode, period, methodologyVersion])
+  @@index([period, ioc])
+  @@index([band])
+  @@index([dataStatus])
+  @@index([municipalityCode])
+}
+
+model OpportunityConfig {
+  id                 String   @id @default(cuid())
+  active             Boolean  @default(true)
+  weights            String // JSON {A,B,C,D,E,F} — validat: sumen 100
+  thresholds         String // JSON {alta, mitjana} — IOC ≥ alta → ALTA…
+  minConfidence      Float    @default(0.5)
+  minCoverage        Float    @default(75)
+  minContracts       Int      @default(10)
+  methodologyVersion String   @default("1.0")
+  updatedBy          String? // actor admin (AuditLog)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([active])
+}

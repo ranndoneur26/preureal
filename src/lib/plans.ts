@@ -116,6 +116,12 @@ export const PLANS: Record<
       // la BD: la quota no cal, el càlcul és aritmètica pura). Mateix patró
       // additiu: l'admin el pot retocar via PlanSetting.features sense desplegar.
       simuladorInversio: boolean;
+      // v93 — Detector d'Oportunitats de Captació per Municipi (mòdul PRO):
+      // índex IOC 0–100 amb radar/ranking/fitxa/comparador i PDF. Gate
+      // server-side a TOTES les rutes de dades (/api/oportunitats/*); el teaser
+      // públic (què és + metodologia) no consumeix flag. Mateix patró additiu:
+      // l'admin el pot retocar via PlanSetting.features sense desplegar.
+      oportunitats: boolean;
     };
   }
 > = {
@@ -123,7 +129,7 @@ export const PLANS: Record<
     quotaMonth: 3,
     priceEur: 0,
     comparatorMax: 2,
-    features: { comparador: true, exportCsv: false, historial: false, preferits: false, pdfMunicipi: false, pdfEdifici: false, referenciaAmpliada: false, indicadorsTerritorials: false, comparadorAvancat: false, pdfMonth: 0, evolucioTemporal: false, comparativaTerritorial: false, valoracio: false, valoracionsMonth: 0, historialTtlDies: 7, normativaCompleta: false, alertes: false, observatori: false, obsZonesMax: 0, obsVivendesMax: 0, obsComparacioMax: 0, comparacionsGuardades: false, simuladorInversio: false },
+    features: { comparador: true, exportCsv: false, historial: false, preferits: false, pdfMunicipi: false, pdfEdifici: false, referenciaAmpliada: false, indicadorsTerritorials: false, comparadorAvancat: false, pdfMonth: 0, evolucioTemporal: false, comparativaTerritorial: false, valoracio: false, valoracionsMonth: 0, historialTtlDies: 7, normativaCompleta: false, alertes: false, observatori: false, obsZonesMax: 0, obsVivendesMax: 0, obsComparacioMax: 0, comparacionsGuardades: false, simuladorInversio: false, oportunitats: false },
   },
   // v91 — Pro Agents (2 plans). Defaults del codi: preu de llista nou
   // (29,90 mensual / 299 anual, constants de llista a subscription.ts) i
@@ -136,7 +142,7 @@ export const PLANS: Record<
     priceEur: 29.9,
     comparatorMax: 6,
     stripePriceEnv: "STRIPE_PRO_AGENTS_MONTHLY_PRICE_ID",
-    features: { comparador: true, exportCsv: true, historial: true, preferits: true, pdfMunicipi: true, pdfEdifici: true, referenciaAmpliada: true, indicadorsTerritorials: true, comparadorAvancat: true, pdfMonth: 30, evolucioTemporal: true, comparativaTerritorial: true, valoracio: true, valoracionsMonth: -1, historialTtlDies: -1, normativaCompleta: true, alertes: true, observatori: true, obsZonesMax: 10, obsVivendesMax: 10, obsComparacioMax: 5, comparacionsGuardades: true, simuladorInversio: true },
+    features: { comparador: true, exportCsv: true, historial: true, preferits: true, pdfMunicipi: true, pdfEdifici: true, referenciaAmpliada: true, indicadorsTerritorials: true, comparadorAvancat: true, pdfMonth: 30, evolucioTemporal: true, comparativaTerritorial: true, valoracio: true, valoracionsMonth: -1, historialTtlDies: -1, normativaCompleta: true, alertes: true, observatori: true, obsZonesMax: 10, obsVivendesMax: 10, obsComparacioMax: 5, comparacionsGuardades: true, simuladorInversio: true, oportunitats: true },
   },
 };
 
