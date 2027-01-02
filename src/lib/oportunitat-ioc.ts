@@ -910,3 +910,26 @@ export const IOC_FONTS: Array<{ code: string; name: { ca: string; es: string }; 
   { code: "IDESCAT_PADRO", name: { ca: "Padró municipal (Idescat)", es: "Padrón municipal (Idescat)" }, url: "https://www.idescat.cat" },
   { code: "INE_ATLAS", name: { ca: "Atlas de renda (INE)", es: "Atlas de renta (INE)" }, url: "https://www.ine.es" },
 ];
+
+/**
+ * Tradueix una senyal a text (ca/es) substituint els {params} amb format local
+ * (decimal amb coma, sagnat tipogràfic). PURA — la fan servir la vista i el PDF
+ * perquè el text d'un mateix fet sigui IDÈNTIC a pantalla i a l'informe.
+ */
+export function renderSignalText(
+  sig: { code: string; params: Record<string, number | string | null> },
+  locale: "ca" | "es",
+): string {
+  const tpl = SIGNAL_META[sig.code]?.[locale] ?? sig.code;
+  return tpl.replace(/\{(\w+)\}/g, (_m, k: string) => {
+    const v = sig.params[k];
+    if (v == null) return "—";
+    if (typeof v === "number") {
+      const s = Number.isInteger(v)
+        ? v.toLocaleString(locale === "ca" ? "ca-ES" : "es-ES", { maximumFractionDigits: 0 })
+        : v.toFixed(1).replace(".", ",");
+      return s.replace("-", "−");
+    }
+    return String(v);
+  });
+}

@@ -71,9 +71,9 @@ describe("P2 — i18n v91: card de Pro Agents (ca/es simètrics, valor de Premiu
   const ca = STRINGS.ca.plans.pro.feats;
   const es = STRINGS.es.plans.pro.feats;
 
-  test("13 bullets a les dues llengües (Pro Agents publicat; v92: +simulador d'inversió)", () => {
-    expect(ca.length).toBe(13);
-    expect(es.length).toBe(13);
+  test("14 bullets a les dues llengües (Pro Agents publicat; v92: +simulador · v93: +detector d'oportunitats)", () => {
+    expect(ca.length).toBe(14);
+    expect(es.length).toBe(14);
   });
 
   test("l'antic valor de Premium hi és íntegre (unificació: res no es perd)", () => {

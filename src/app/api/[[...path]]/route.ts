@@ -91,6 +91,7 @@ import * as h_observatori_vivendes from "../_impl/observatori/vivendes/route";
 import * as h_observatori_zones from "../_impl/observatori/zones/route";
 import * as h_oportunitats from "../_impl/oportunitats/route";
 import * as h_oportunitats_comparador from "../_impl/oportunitats/comparador/route";
+import * as h_oportunitats_informe from "../_impl/oportunitats/informe/route";
 import * as h_oportunitats_ranking from "../_impl/oportunitats/ranking/route";
 import * as h_plans from "../_impl/plans/route";
 import * as h_provenance from "../_impl/provenance/route";
@@ -214,6 +215,7 @@ const TABLE: Array<{ seg: string[]; h: Record<string, Handler | unknown> }> = [
   { seg: ["observatori", "zones"], h: h_observatori_zones },
   { seg: ["oportunitats"], h: h_oportunitats },
   { seg: ["oportunitats", "comparador"], h: h_oportunitats_comparador },
+  { seg: ["oportunitats", "informe"], h: h_oportunitats_informe },
   { seg: ["oportunitats", "ranking"], h: h_oportunitats_ranking },
   { seg: ["plans"], h: h_plans },
   { seg: ["provenance"], h: h_provenance },

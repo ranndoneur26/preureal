@@ -180,7 +180,7 @@ export type UsageType = (typeof USAGE_TYPES)[keyof typeof USAGE_TYPES];
  *  repetides de la mateixa entitat només incrementen el comptador d'aquella
  *  fila (mai consumeixen quota nova). La fila antiga «PDF_REPORT» (comptador
  *  global de l'era v34) es preserva i compta com a 1 informe del mes. PURA. */
-export function pdfUsageKey(kind: "municipi" | "edifici", code: string): string {
+export function pdfUsageKey(kind: "municipi" | "edifici" | "oportunitat", code: string): string {
   return `${USAGE_TYPES.PDF_REPORT}:${kind}:${String(code).slice(0, 64)}`;
 }
 

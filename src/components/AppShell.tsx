@@ -28,6 +28,9 @@ import EinesView from "@/components/views/EinesView";
 // v92 — Simulador d'inversió inmobiliària (mòdul PRO, mostra aprovada per
 // Marc: calculadora de yield bruta/neta + connexió amb la renta registrada).
 import SimuladorView from "@/components/views/SimuladorView";
+// v93 — Detector d'Oportunitats de Captació per Municipi (mòdul PRO: IOC
+// 0–100, radar/ranking/fitxa/comparador). UNA entrada de menú + pestanyes.
+import OportunitatsView from "@/components/views/OportunitatsView";
 import SubscriptionResultView from "@/components/views/SubscriptionResultView";
 import ReportResultView from "@/components/views/ReportResultView";
 import CookieConsent from "@/components/CookieConsent";
@@ -147,6 +150,8 @@ export default function AppShell() {
           {view === "/eines" && <EinesView />}
           {/* v92 — Simulador d'inversió (PRO): calculadora + dades oficials */}
           {view === "/simulador" && <SimuladorView />}
+          {/* v93 — Detector d'Oportunitats de Captació (PRO): hub IOC */}
+          {view === "/oportunitats" && <OportunitatsView />}
           {view === "/preus" && <PricingView />}
           {view === "/subscripcio/exit" && <SubscriptionResultView mode="exit" />}
           {view === "/subscripcio/cancelat" && <SubscriptionResultView mode="cancelat" />}
@@ -216,6 +221,7 @@ function Header({ route }: { route: string }) {
                 {link("/analitza", t.nav.analitza)}
                 {link("/estima", "Valora")}
                 {link("/simulador", "Simulador")}
+                {link("/oportunitats", locale === "ca" ? "Oportunitats" : "Oportunidades")}
                 {link("/mapa", t.nav.mapa)}
                 {link("/comparador", "Comparador")}
                 {link("/analisi", locale === "ca" ? "Anàlisi" : "Análisis")}
@@ -291,6 +297,7 @@ function Header({ route }: { route: string }) {
               {link("/analitza", t.nav.analitza)}
               {link("/estima", "Valora")}
               {link("/simulador", "Simulador")}
+              {link("/oportunitats", locale === "ca" ? "Oportunitats" : "Oportunidades")}
               {link("/mapa", t.nav.mapa)}
               {link("/comparador", "Comparador")}
               {link("/analisi", locale === "ca" ? "Anàlisi" : "Análisis")}
@@ -355,6 +362,7 @@ function Footer() {
                   {footLink("/analitza", ca ? "Consulta el preu real registrat" : "Consulta el precio real registrado")}
                   {footLink("/estima", ca ? "Valora el lloguer del teu habitatge" : "Valora el alquiler de tu vivienda")}
                   {footLink("/simulador", ca ? "Simulador d'inversió inmobiliària" : "Simulador de inversión inmobiliaria")}
+                  {footLink("/oportunitats", ca ? "Detector d'oportunitats de captació" : "Detector de oportunidades de captación")}
                   {footLink("/mapa", t.nav.mapa)}
                   {footLink("/comparador", "Comparador")}
                   {footLink("/analisi", ca ? "Anàlisi del mercat" : "Análisis del mercado")}

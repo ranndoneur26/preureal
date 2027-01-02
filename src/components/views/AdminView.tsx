@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useApp } from "@/components/app-context";
-import { RefreshCw, Shield, Mail, Database, Gauge, Plug, Users, Euro, Filter, FileWarning, ClipboardCheck, Settings, Download, ScrollText, FileDown, HeartHandshake, MapPin, Globe } from "lucide-react";
+import { RefreshCw, Shield, Mail, Database, Gauge, Plug, Users, Euro, Filter, FileWarning, ClipboardCheck, Settings, Download, ScrollText, FileDown, HeartHandshake, MapPin, Globe, Radar } from "lucide-react";
 import { COLOR_ESTAT, FONTS_PANEL } from "@/lib/datos-fuentes";
 
 interface Stats {
@@ -32,7 +32,7 @@ interface Health {
 }
 
 // v71 — «fonts» és el panell «Dades i fonts» (Fase P1 del pla de manteniment)
-type TabId = "stats" | "users" | "emails" | "data" | "fonts" | "reports" | "plans" | "audit";
+type TabId = "stats" | "users" | "emails" | "data" | "fonts" | "reports" | "plans" | "oportunitats" | "audit";
 
 export default function AdminView() {
   const { t, auth, navigate, locale } = useApp();
@@ -58,6 +58,8 @@ export default function AdminView() {
   const [planSettings, setPlanSettings] = useState<any>(null);
   const [auditLogs, setAuditLogs] = useState<any[] | null>(null);
   const [importRuns, setImportRuns] = useState<any[] | null>(null);
+  // v93 — config + estadístiques del Detector d'Oportunitats (IOC)
+  const [oportData, setOportData] = useState<any>(null);
 
   const loadAll = useCallback(async () => {
     const [s, h] = await Promise.all([
@@ -99,6 +101,11 @@ export default function AdminView() {
     if (tab === "plans") {
       fetch("/api/admin/plan-settings").then((r) => (r.ok ? r.json() : null)).then((d) => {
         if (d) setPlanSettings(d.settings);
+      }).catch(() => {});
+    }
+    if (tab === "oportunitats") {
+      fetch("/api/admin/oportunitats").then((r) => (r.ok ? r.json() : null)).then((d) => {
+        if (d) setOportData(d);
       }).catch(() => {});
     }
     if (tab === "audit") {
@@ -249,6 +256,7 @@ export default function AdminView() {
             ["fonts", ca ? "Dades i fonts" : "Datos y fuentes", Gauge],
             ["reports", ca ? "Informes ciutadans" : "Informes ciudadanos", ClipboardCheck],
             ["plans", ca ? "Plans i límits" : "Planes y límites", Settings],
+            ["oportunitats", ca ? "Oportunitats IOC" : "Oportunidades IOC", Radar],
             ["audit", ca ? "Auditoria" : "Auditoría", ScrollText],
           ] as const
         ).map(([id, label, Icon]) => (
@@ -663,6 +671,11 @@ export default function AdminView() {
           <p className="text-xs text-stone mt-2">{ca ? "Els canvis s'apliquen al cap de 30 s (cau) i queden registrats a l'auditoria." : "Los cambios se aplican en 30 s (caché) y quedan registrados en la auditoría."}</p>
         </div>
       )}
+
+      {/* OPORTUNITATS IOC (v93) */}
+      {tab === "oportunitats" && <OportunitatsAdminTab data={oportData} onReload={() => {
+        fetch("/api/admin/oportunitats").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) setOportData(d); }).catch(() => {});
+      }} />}
 
       {/* AUDITORIA */}
       {tab === "audit" && (
@@ -1544,6 +1557,215 @@ function ProgramarModal({ ca }: { ca: boolean }) {
       >
         .github/workflows/mantenimiento.yml ↗
       </a>
+    </div>
+  );
+}
+
+// ── v93 — OPORTUNITATS IOC: config (pesos 100 %), llindars, recàlcul i stats ──
+
+function OportunitatsAdminTab({ data, onReload }: { data: any; onReload: () => void }) {
+  const { locale } = useApp();
+  const ca = locale === "ca";
+  const [form, setForm] = useState<any>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    // lint v2: setForm mai síncron dins de l'efecte — a la continuació asíncron
+    // del setTimeout (mateixa convenció que SimuladorView)
+    const id = setTimeout(() => {
+      if (data?.config && form === null) setForm({ ...data.config });
+    }, 0);
+    return () => clearTimeout(id);
+  }, [data]);
+
+  if (!data) return <p className="mt-6 text-sm text-stone">…</p>;
+  if (!form) return <p className="mt-6 text-sm text-stone">…</p>;
+
+  const wSum = ["A", "B", "C", "D", "E", "F"].reduce((s, l) => s + (Number(form.weights?.[l]) || 0), 0);
+  const wOk = Math.round(wSum) === 100;
+  const thOk = Number(form.thresholds?.alta) > Number(form.thresholds?.mitjana);
+
+  const save = async () => {
+    setMsg(null);
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/oportunitats", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const d = await res.json();
+      setMsg(res.ok
+        ? (ca ? "Desat amb auditoria (s'aplica al PROPER recàlcul, mai retroactiu)." : "Guardado con auditoría (se aplica al PRÓXIMO recálculo, nunca retroactivo).")
+        : `${d.error}`);
+      if (res.ok) onReload();
+    } catch {
+      setMsg(ca ? "Error de xarxa." : "Error de red.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const recalc = async () => {
+    setMsg(null);
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/oportunitats/recalc", { method: "POST" });
+      const d = await res.json();
+      setMsg(res.ok
+        ? (ca
+          ? `Recàlcul OK: període ${d.summary.period} · ${d.summary.withIoc} amb IOC · ${d.summary.withBand} amb banda · ${d.summary.created} nous / ${d.summary.updated} actualitzats.`
+          : `Recálculo OK: período ${d.summary.period} · ${d.summary.withIoc} con IOC · ${d.summary.withBand} con banda · ${d.summary.created} nuevos / ${d.summary.updated} actualizados.`)
+        : `${d.error}`);
+      if (res.ok) onReload();
+    } catch {
+      setMsg(ca ? "Error de xarxa." : "Error de red.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const inputCls = "w-full mt-1 px-3 py-2 rounded-lg border border-line text-sm";
+  const labelCls = "text-xs text-stone";
+
+  return (
+    <div className="mt-6 space-y-4">
+      <div className="bg-card rounded-2xl border border-line p-5">
+        <h3 className="font-bold">{ca ? "Detector d'Oportunitats — configuració del IOC" : "Detector de Oportunidades — configuración del IOC"}</h3>
+        <p className="mt-1 text-xs text-stone">
+          {ca
+            ? "Metodologia " + (data.methodologyVersion ?? "1.0") + " · els canvis queden auditats i NO són retroactius: cada resultat conserva els pesos amb els què es va calcular."
+            : "Metodología " + (data.methodologyVersion ?? "1.0") + " · los cambios quedan auditados y NO son retroactivos: cada resultado conserva los pesos con los que se calculó."}
+        </p>
+
+        <div className="mt-4 grid md:grid-cols-3 gap-3">
+          {(["A", "B", "C", "D", "E", "F"] as const).map((l) => (
+            <div key={l}>
+              <label className={labelCls}>{ca ? `Pes ${l} (%)` : `Peso ${l} (%)`}</label>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={form.weights?.[l] ?? 0}
+                onChange={(e) => setForm({ ...form, weights: { ...form.weights, [l]: Number(e.target.value) } })}
+                className={inputCls}
+              />
+            </div>
+          ))}
+        </div>
+        <p className={`mt-2 text-xs font-bold ${wOk ? "text-green2" : "text-ember3"}`}>
+          {ca ? `Suma: ${wSum} %` : `Suma: ${wSum} %`} {wOk ? "✓" : (ca ? " — ha de sumar 100" : " — debe sumar 100")}
+        </p>
+
+        <div className="mt-3 grid md:grid-cols-4 gap-3">
+          <div>
+            <label className={labelCls}>{ca ? "Llindar banda ALTA (IOC ≥)" : "Umbral banda ALTA (IOC ≥)"}</label>
+            <input
+              type="number"
+              value={form.thresholds?.alta ?? 65}
+              onChange={(e) => setForm({ ...form, thresholds: { ...form.thresholds, alta: Number(e.target.value) } })}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>{ca ? "Llindar banda MITJANA (IOC ≥)" : "Umbral banda MEDIA (IOC ≥)"}</label>
+            <input
+              type="number"
+              value={form.thresholds?.mitjana ?? 45}
+              onChange={(e) => setForm({ ...form, thresholds: { ...form.thresholds, mitjana: Number(e.target.value) } })}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>{ca ? "Confiança mínima (0–1)" : "Confianza mínima (0–1)"}</label>
+            <input
+              type="number"
+              step="0.05"
+              min={0}
+              max={1}
+              value={form.minConfidence ?? 0.5}
+              onChange={(e) => setForm({ ...form, minConfidence: Number(e.target.value) })}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>{ca ? "Contractes mínims (volum)" : "Contratos mínimos (volum)"}</label>
+            <input
+              type="number"
+              min={0}
+              value={form.minContracts ?? 10}
+              onChange={(e) => setForm({ ...form, minContracts: Number(e.target.value) })}
+              className={inputCls}
+            />
+          </div>
+        </div>
+        <p className={`mt-1 text-xs ${thOk ? "text-stone" : "text-ember3"}`}>
+          {thOk ? "" : (ca ? "El llindar ALTA ha de ser superior al MITJANA." : "El umbral ALTA debe ser superior a MEDIA.")}
+        </p>
+
+        <div className="mt-4 flex flex-wrap gap-3 items-center">
+          <button
+            onClick={() => void save()}
+            disabled={!wOk || !thOk || busy}
+            className="px-5 py-2.5 rounded-xl bg-pine text-white text-sm font-bold disabled:opacity-40"
+          >
+            {ca ? "Desar configuració" : "Guardar configuración"}
+          </button>
+          <button
+            onClick={() => void recalc()}
+            disabled={busy}
+            className="px-5 py-2.5 rounded-xl bg-ember text-white text-sm font-bold disabled:opacity-40"
+          >
+            {ca ? "Recalcular ara" : "Recalcular ahora"}
+          </button>
+          {data.configIsDefault && (
+            <span className="text-xs text-stone">
+              {ca ? "(config per defecte del codi)" : "(config por defecto del código)"}
+            </span>
+          )}
+        </div>
+        {msg && <p className="mt-2 text-xs text-moss">{msg}</p>}
+      </div>
+
+      <div className="bg-card rounded-2xl border border-line p-5">
+        <h3 className="font-bold">{ca ? "Cobertura del darrer període" : "Cobertura del último período"}</h3>
+        {data.stats?.period ? (
+          <>
+            <p className="mt-1 text-xs text-stone">
+              {ca ? "Període" : "Período"}: <b>{data.stats.period}</b>
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {(data.stats.byStatus ?? []).map((g: any) => (
+                <span key={g.dataStatus} className="rounded-lg bg-sand px-2.5 py-1 text-xs">
+                  <b>{g.dataStatus}</b>: {g.count}
+                </span>
+              ))}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(data.stats.byBand ?? []).map((g: any) => (
+                <span key={String(g.band)} className="rounded-lg border border-line px-2.5 py-1 text-xs">
+                  <b>{g.band ?? "SENSE_BANDA"}</b>: {g.count}
+                </span>
+              ))}
+            </div>
+            <h4 className="mt-4 text-sm font-bold">{ca ? "Darrers recàlculs" : "Últimos recálculos"}</h4>
+            <div className="mt-2 space-y-1">
+              {(data.stats.lastRuns ?? []).map((r: any) => (
+                <div key={r.id} className="text-xs border border-sand2 rounded-lg px-3 py-1.5 flex justify-between gap-2 flex-wrap">
+                  <span className="font-mono">{r.id.slice(-8)}</span>
+                  <span>{new Date(r.createdAt).toLocaleString(ca ? "ca-ES" : "es-ES")}</span>
+                  <span><b>{r.status}</b> · {r.rowsTotal} {ca ? "files" : "filas"} · {r.created}+{r.updated}{r.error ? ` · ${r.error}` : ""}</span>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="mt-1 text-xs text-stone">
+            {ca ? "Cap recàlcul executat encara: prem «Recalcular ara»." : "Ningún recálculo ejecutado aún: pulsa «Recalcular ahora»."}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

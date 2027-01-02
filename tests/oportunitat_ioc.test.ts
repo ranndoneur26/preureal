@@ -17,7 +17,7 @@
  *  O6 — lot REAL complet: distribució d'estats i bandes coherents amb
  *        l'auditoria de FASE 0 (cap muni SENSE_DADA, COMARCA_REF 254).
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test, mock, beforeEach } from "bun:test";
 import { readFileSync } from "node:fs";
 
 import {
@@ -34,6 +34,18 @@ import {
   SIGNAL_META,
   type IocMuniInput,
 } from "../src/lib/oportunitat-ioc";
+// S7 els necessita REALS: import estàtic (com simulador_inversio S5 — el
+// binding pre-mock es conserva; mock.module només afecta imports posteriors)
+import { PLANS } from "../src/lib/plans";
+import { DIFF_LABELS } from "../src/lib/plan-change";
+// S7 els necessita REALS: importació estàtica a dalt (com simulador_inversio
+// S5 — el binding pre-mock es conserva; mock.module només afecta imports tardans)
+import { PLANS } from "../src/lib/plans";
+import { DIFF_LABELS } from "../src/lib/plan-change";
+// S7 els necessita REALS: importació estàtica a dalt (com simulador_inversio
+// S5 — el binding pre-mock es conserva; mock.module només afecta imports tardans)
+import { PLANS } from "../src/lib/plans";
+import { DIFF_LABELS } from "../src/lib/plan-change";
 
 // ── Fixtures: un mini-lot sintètic controlat (província única) ───────────────
 
@@ -559,5 +571,482 @@ describe("O6 — invariants sobre les dades reals del seed", () => {
     expect((counts["VOLUM_BAIX"] ?? 0) + (counts["DADES_INSUFICIENTS"] ?? 0)).toBeGreaterThan(150); // 182 verificats: ~246 INCASOL <10 contractes − 64 amb preu vell (PREU_NO_ACTUALITZAT)
     expect(counts["ESTIMACIO_COMARCA"]).toBe(254);
     expect(counts["OK"]).toBeGreaterThan(0);
+  });
+});
+
+// ── S6 — RUTES /api/oportunitats/* (gating server-side + contracte) ───────────
+//
+// Mocks del mateix estil que simulador_inversio.test.ts S6: auth/plans/
+// rate-limit/db substituïts; el motor IOC i el generador PDF són REALS (purs).
+
+const state: {
+  authUser: { id: string; email: string; plan: string; role?: string; emailVerifiedAt: Date | null } | null;
+  planAllowsImpl: (p: string, f: string) => boolean;
+  rankingRows: Array<Record<string, unknown>>;
+  detail: { muni: Record<string, unknown> | null; score: Record<string, unknown> | null };
+  comparisonRows: Array<Record<string, unknown>>;
+  comparatorMax: number;
+  pdfLimit: number;
+  pdfUsed: number;
+  recalcCalls: number;
+  lastComparisonCodes: string[] | null;
+  configWritten: Array<Record<string, unknown>>;
+} = {
+  authUser: { id: "u1", email: "u1@example.com", plan: "PRO", emailVerifiedAt: new Date() },
+  planAllowsImpl: () => true,
+  rankingRows: [],
+  detail: { muni: null, score: null },
+  comparisonRows: [],
+  comparatorMax: 6,
+  pdfLimit: 30,
+  pdfUsed: 0,
+  recalcCalls: 0,
+  lastComparisonCodes: null,
+  configWritten: [],
+};
+
+mock.module("@/lib/db", () => ({
+  db: {
+    opportunityConfig: {
+      findMany: async () => [],
+      updateMany: async () => ({ count: 0 }),
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        state.configWritten.push(data);
+        return { id: "cfg_new", ...data };
+      },
+    },
+    opportunityScore: {
+      findUnique: async () => null,
+      findMany: async () => [],
+      create: async () => ({}),
+      update: async () => ({}),
+      count: async () => 0,
+      groupBy: async () => [],
+    },
+    subscriptionUsage: {
+      count: async () => state.pdfUsed,
+      upsert: async () => ({}),
+    },
+    event: { create: async () => ({}) },
+    auditLog: { create: async () => ({}) },
+    importRun: { create: async () => ({ id: "run1" }), update: async () => ({}) },
+  },
+}));
+
+mock.module("@/lib/auth", () => ({
+  requireVerifiedUser: async () => {
+    if (!state.authUser) throw new Error("UNAUTHENTICATED");
+    if (!state.authUser.emailVerifiedAt) throw new Error("EMAIL_NOT_VERIFIED");
+    return state.authUser;
+  },
+  requireAdmin: async () => {
+    if (!state.authUser || state.authUser.role !== "ADMIN") throw new Error("FORBIDDEN");
+    return { ...state.authUser, id: "admin1" };
+  },
+  isEmailNotVerifiedError: (e: unknown) => e instanceof Error && e.message === "EMAIL_NOT_VERIFIED",
+}));
+
+mock.module("@/lib/rate-limit", () => ({ rateLimit: async () => ({ ok: true }) }));
+
+mock.module("@/lib/plans", () => ({
+  planAllows: async (p: string, f: string) => state.planAllowsImpl(p, f),
+  normalizePlan: (v: string | null | undefined) => (v === "PRO" || v === "PREMIUM" ? "PRO" : "FREE"),
+  planName: (p: string) => (p === "PRO" ? "Pro Agents" : "Gratuït"),
+  getPlanSettings: async () => ({
+    FREE: { comparatorMax: 2 },
+    PRO: { comparatorMax: state.comparatorMax },
+  }),
+  pdfLimitForPlan: async () => state.pdfLimit,
+}));
+
+mock.module("@/lib/subscription", () => ({
+  recordUsage: async () => 1,
+  monthKey: () => "2027-01",
+  USAGE_TYPES: { PDF_REPORT: "PDF_REPORT" },
+  pdfUsageKey: (kind: string, code: string) => `PDF_REPORT:${kind}:${code}`,
+}));
+
+mock.module("@/lib/report-data", () => ({
+  maskEmail: (e: string) => (e ? e.replace(/(.{2}).+(@.+)/, "$1***$2") : "u***@x"),
+}));
+
+mock.module("@/lib/oportunitat-data", () => ({
+  getOpportunityConfig: async () => ({ ...IOC_DEFAULT_CONFIG }),
+  getLatestOpportunityPeriod: async () => "2025",
+  getOpportunityRanking: async () => state.rankingRows,
+  getOpportunityTeaser: async () => ({
+    period: "2025",
+    total: 947,
+    withIoc: 947,
+    withBand: 573,
+    byBand: { ALTA: 140, MITJANA: 288, BAIXA: 19 },
+    lastRun: null,
+  }),
+  getOpportunityDetail: async (code: string) => {
+    if (state.detail.muni && (state.detail.muni as { code: string }).code !== code) {
+      return { muni: null, score: null };
+    }
+    return { muni: state.detail.muni, score: state.detail.score };
+  },
+  getOpportunityComparison: async (codes: string[]) => {
+    state.lastComparisonCodes = codes;
+    return state.comparisonRows.filter((r) => codes.includes(String(r.code)));
+  },
+  getOpportunityAdminStats: async () => ({
+    period: "2025",
+    byStatus: [],
+    byBand: [],
+    lastRuns: [],
+  }),
+  recalcOpportunityScores: async (actor?: string) => {
+    state.recalcCalls++;
+    return {
+      runId: "run1",
+      period: "2025",
+      total: 947,
+      created: 947,
+      updated: 0,
+      withIoc: 947,
+      withBand: 573,
+      byStatus: { OK: 573 },
+      status: "OK",
+      actor,
+    };
+  },
+}));
+
+const { GET: GETRanking } = await import("../src/app/api/_impl/oportunitats/ranking/route");
+const { GET: GETMuni } = await import("../src/app/api/_impl/oportunitats/muni/[code]/route");
+const { POST: POSTComparador } = await import("../src/app/api/_impl/oportunitats/comparador/route");
+const { GET: GETTeaser } = await import("../src/app/api/_impl/oportunitats/route");
+
+const jsonOf = async (r: Response): Promise<Record<string, unknown>> => (await r.json()) as Record<string, unknown>;
+
+function detailFixture(): { muni: Record<string, unknown>; score: Record<string, unknown> } {
+  return {
+    muni: {
+      code: "081136",
+      name: "Manresa",
+      comarca: "Bages",
+      province: "Barcelona",
+      slug: "manresa",
+      rentLatest: 584.7,
+      rentPeriod: "2025",
+      contractsLatest: 1468,
+      isTense: true,
+      tenseList: "A",
+    },
+    score: {
+      code: "081136",
+      ioc: 68.2,
+      iocA: 46.8,
+      iocB: 86.7,
+      iocC: 99.3,
+      iocD: 51.3,
+      iocE: 25,
+      iocF: 97,
+      weightsUsed: { A: 25, B: 25, C: 15, D: 15, E: 10, F: 10 },
+      coverageW: 100,
+      confidence: 1,
+      dataStatus: "OK",
+      band: "ALTA",
+      signals: [{ code: "MUNI_TENSAT", params: { llista: "A" } }],
+      subs: [],
+      meta: { comarcaMedian: 552, provinceMedian: 741.4, contractsPerK: 17.9, flujoGrowth3y: -7.6, rentEffective: 584.7, rentIsComarcaRef: false },
+      period: "2025",
+      computedAt: new Date().toISOString(),
+      methodologyVersion: "1.0",
+    },
+  };
+}
+
+describe("S6 — rutes /api/oportunitats/* (gating server-side complet)", () => {
+  beforeEach(() => {
+    state.authUser = { id: "u1", email: "u1@example.com", plan: "PRO", emailVerifiedAt: new Date() };
+    state.planAllowsImpl = () => true;
+    state.detail = detailFixture();
+    state.rankingRows = [];
+    state.comparisonRows = [];
+    state.comparatorMax = 6;
+    state.pdfUsed = 0;
+  });
+
+  test("ranking: sense sessió → 401; FREE → 403 PLAN_REQUIRED (cap dada de pagament)", async () => {
+    state.authUser = null;
+    let res = await GETRanking(new Request("http://x/api/oportunitats/ranking"));
+    expect(res.status).toBe(401);
+    state.authUser = { id: "u1", email: "u1@example.com", plan: "FREE", emailVerifiedAt: new Date() };
+    state.planAllowsImpl = (_p, f) => f !== "oportunitats";
+    res = await GETRanking(new Request("http://x/api/oportunitats/ranking"));
+    expect(res.status).toBe(403);
+    const d = await jsonOf(res);
+    expect(d.error).toBe("PLAN_REQUIRED");
+    expect(d.plan).toBe("PRO");
+  });
+
+  test("ranking: PRO → 200 amb rows, subMeta i signalMeta (el gate és del SERVIDOR)", async () => {
+    state.rankingRows = [
+      { code: "081136", name: "Manresa", ioc: 68.2, confidence: 1, dataStatus: "OK", band: "ALTA" },
+    ];
+    const res = await GETRanking(new Request("http://x/api/oportunitats/ranking"));
+    expect(res.status).toBe(200);
+    const d = await jsonOf(res);
+    expect(d.period).toBe("2025");
+    expect(Array.isArray(d.rows)).toBe(true);
+    expect((d.rows as Array<Record<string, unknown>>).length).toBe(1);
+    expect((d.subMeta as Record<string, unknown>).A1).toBeDefined();
+    expect((d.signalMeta as Record<string, unknown>).MUNI_TENSAT).toBeDefined();
+  });
+
+  test("teaser públic: 200 SENSE sessió, cap IOC per municipi (només comptadors)", async () => {
+    const res = await GETTeaser();
+    expect(res.status).toBe(200);
+    const d = await jsonOf(res);
+    expect(d.requiresPlan).toBe("PRO");
+    expect((d.teaser as Record<string, unknown>).total).toBe(947);
+    // cap llista de municipis al teaser
+    expect(d.rows).toBeUndefined();
+    expect(d.ranking).toBeUndefined();
+  });
+
+  test("fitxa: PRO → 200 amb score complet; municipi inexistent → 404; sense càlcul → 422", async () => {
+    let res = await GETMuni(new Request("http://x/api/oportunitats/muni/081136"), { params: Promise.resolve({ code: "081136" }) });
+    expect(res.status).toBe(200);
+    let d = await jsonOf(res);
+    expect((d.score as Record<string, unknown>).ioc).toBe(68.2);
+    expect((d.muni as Record<string, unknown>).name).toBe("Manresa");
+    // inexistent
+    state.detail = { muni: null, score: null };
+    res = await GETMuni(new Request("http://x/api/oportunitats/muni/999999"), { params: Promise.resolve({ code: "999999" }) });
+    expect(res.status).toBe(404);
+    // existeix però sense score
+    state.detail = { muni: { code: "999999", name: "X" }, score: null };
+    res = await GETMuni(new Request("http://x/api/oportunitats/muni/999999"), { params: Promise.resolve({ code: "999999" }) });
+    expect(res.status).toBe(422);
+    expect((await jsonOf(res)).error).toBe("NO_SCORE");
+  });
+
+  test("comparador: FREE → 403; body invàlid → 400; MIN_2; topall comparatorMax del SERVIDOR", async () => {
+    state.planAllowsImpl = (_p, f) => f !== "oportunitats";
+    let res = await POSTComparador(
+      new Request("http://x/api/oportunitats/comparador", { method: "POST", body: JSON.stringify({ codes: ["081136"] }) }),
+    );
+    expect(res.status).toBe(403);
+    state.planAllowsImpl = () => true;
+    // body no JSON
+    res = await POSTComparador(new Request("http://x", { method: "POST", body: "no json" }));
+    expect(res.status).toBe(400);
+    expect((await jsonOf(res)).error).toBe("BAD_JSON");
+    // sense codes
+    res = await POSTComparador(
+      new Request("http://x", { method: "POST", body: JSON.stringify({}) }),
+    );
+    expect(res.status).toBe(400);
+    expect((await jsonOf(res)).error).toBe("BAD_CODES");
+    // 1 sol muni → MIN_2
+    res = await POSTComparador(
+      new Request("http://x", { method: "POST", body: JSON.stringify({ codes: ["081136"] }) }),
+    );
+    expect(res.status).toBe(400);
+    expect((await jsonOf(res)).error).toBe("MIN_2");
+    // 8 codis → topall 6 del pla (comparatorMax mana el SERVIDOR, no el client)
+    state.comparisonRows = ["081136", "080193", "170003", "250018", "430099", "431331", "082824", "251214"].map((c) => ({
+      code: c,
+      muniName: `M${c}`,
+      ioc: 50,
+      confidence: 0.9,
+      band: "MITJANA",
+    }));
+    res = await POSTComparador(
+      new Request("http://x", { method: "POST", body: JSON.stringify({ codes: ["081136", "080193", "170003", "250018", "430099", "431331", "082824", "251214"] }) }),
+    );
+    expect(res.status).toBe(200);
+    const d = await jsonOf(res);
+    expect(d.max).toBe(6);
+    expect(state.lastComparisonCodes?.length).toBe(6);
+  });
+
+  test("informe PDF: PRO + quota → 200 amb %PDF i quota registrada; quota exhaurida → 402", async () => {
+    const { GET: GETInforme } = await import("../src/app/api/_impl/oportunitats/informe/route");
+    state.pdfLimit = 30;
+    state.pdfUsed = 29;
+    state.detail = detailFixture();
+    let res = await GETInforme(new Request("http://x/api/oportunitats/informe?mun=081136"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/pdf");
+    const buf = Buffer.from(await res.arrayBuffer());
+    expect(buf.subarray(0, 4).toString("ascii")).toBe("%PDF");
+    // quota exhaurida → 402 abans de generar
+    state.pdfUsed = 30;
+    res = await GETInforme(new Request("http://x/api/oportunitats/informe?mun=081136"));
+    expect(res.status).toBe(402);
+    expect((await jsonOf(res)).error).toBe("QUOTA_EXCEEDED");
+    // sense paràmetres → 400
+    res = await GETInforme(new Request("http://x/api/oportunitats/informe"));
+    expect(res.status).toBe(400);
+  });
+
+  test("informe PDF de COMPARACIÓ (codes): 200 amb %PDF i clau de quota comparativa", async () => {
+    const { GET: GETInforme } = await import("../src/app/api/_impl/oportunitats/informe/route");
+    state.pdfUsed = 0;
+    state.comparisonRows = [
+      { code: "081136", muniName: "Manresa", ioc: 68.2, confidence: 1, band: "ALTA" },
+      { code: "080193", muniName: "Barcelona", ioc: 62.1, confidence: 1, band: "ALTA" },
+    ];
+    const res = await GETInforme(new Request("http://x/api/oportunitats/informe?codes=081136,080193&locale=es"));
+    expect(res.status).toBe(200);
+    const buf = Buffer.from(await res.arrayBuffer());
+    expect(buf.subarray(0, 4).toString("ascii")).toBe("%PDF");
+  });
+
+  test("admin PUT: pesos que no sumen 100 → 400 WEIGHTS_MUST_SUM_100; vàlid → 200 ok", async () => {
+    const { GET: GETAdmin, PUT: PUTAdmin } = await import("../src/app/api/_impl/admin/oportunitats/route");
+    state.authUser = { id: "admin1", email: "a@x.com", plan: "PRO", role: "ADMIN", emailVerifiedAt: new Date() };
+    let res = await PUTAdmin(
+      new Request("http://x/api/admin/oportunitats", {
+        method: "PUT",
+        body: JSON.stringify({
+          weights: { A: 30, B: 25, C: 15, D: 15, E: 10, F: 10 },
+          thresholds: { alta: 65, mitjana: 45 },
+        }),
+      }),
+    );
+    expect(res.status).toBe(400);
+    expect((await jsonOf(res)).error).toBe("WEIGHTS_MUST_SUM_100");
+    res = await PUTAdmin(
+      new Request("http://x/api/admin/oportunitats", {
+        method: "PUT",
+        body: JSON.stringify({
+          weights: { A: 25, B: 25, C: 15, D: 15, E: 10, F: 10 },
+          thresholds: { alta: 65, mitjana: 45 },
+          minConfidence: 0.5,
+          minCoverage: 75,
+          minContracts: 10,
+        }),
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect((await jsonOf(res)).ok).toBe(true);
+    expect(state.configWritten.length).toBe(1); // una fila nova activa
+    // GET admin amb sessió admin → 200 amb config
+    res = await GETAdmin();
+    expect(res.status).toBe(200);
+  });
+
+  test("admin GET sense rol ADMIN → 403 FORBIDDEN", async () => {
+    const { GET: GETAdmin } = await import("../src/app/api/_impl/admin/oportunitats/route");
+    state.authUser = { id: "u1", email: "u1@example.com", plan: "PRO", role: "USER", emailVerifiedAt: new Date() };
+    const res = await GETAdmin();
+    expect(res.status).toBe(403);
+  });
+
+  test("recalc: admin → 200 amb resum; usuari normal sense secret → 403", async () => {
+    const { POST: POSTRecalc } = await import("../src/app/api/_impl/admin/oportunitats/recalc/route");
+    delete process.env.CRON_SECRET;
+    state.authUser = { id: "u1", email: "u1@example.com", plan: "PRO", role: "USER", emailVerifiedAt: new Date() };
+    let res = await POSTRecalc(new Request("http://x", { method: "POST" }));
+    expect(res.status).toBe(403);
+    state.authUser = { id: "admin1", email: "a@x.com", plan: "PRO", role: "ADMIN", emailVerifiedAt: new Date() };
+    res = await POSTRecalc(new Request("http://x", { method: "POST" }));
+    expect(res.status).toBe(200);
+    const d = await jsonOf(res);
+    expect((d.summary as Record<string, unknown>).total).toBe(947);
+    expect(state.recalcCalls).toBe(1);
+  });
+});
+
+// ── S7 — cablejament (hub, dispatcher, sitemap, migració, cron) ─────────────
+
+describe("S7 — cablejament i integració del mòdul", () => {
+  test("AppShell: ruta #/oportunitats + menú (desktop i mòbil) + peu Producte", () => {
+    const src = readFileSync(new URL("../src/components/AppShell.tsx", import.meta.url), "utf8");
+    expect(src).toContain('view === "/oportunitats"');
+    expect(src).toContain('link("/oportunitats"');
+    expect(src).toContain('footLink("/oportunitats"');
+    // el menú continua sent PLA: cap submenu
+    expect(src).not.toContain('subMenu');
+  });
+
+  test("OportunitatsView: candau PRO + 5 pestanyes del hub + cap càlcul al client", () => {
+    const src = readFileSync(new URL("../src/components/views/OportunitatsView.tsx", import.meta.url), "utf8");
+    expect(src).toContain("hasProAgentsAccess");
+    expect(src).toContain('"/api/oportunitats/ranking"');
+    expect(src).toContain("/api/oportunitats/muni/");
+    expect(src).toContain('"/api/oportunitats/comparador"');
+    // el client NO recalcula l'IOC (només formata el que mana el servidor)
+    expect(src).not.toContain("computeIocAll");
+  });
+
+  test("dispatcher: totes les rutes _impl del mòdul registrades (gate de drift)", () => {
+    const src = readFileSync(new URL("../src/app/api/[[...path]]/route.ts", import.meta.url), "utf8");
+    expect(src).toContain('_impl/oportunitats/route"');
+    expect(src).toContain('_impl/oportunitats/ranking/route"');
+    expect(src).toContain('_impl/oportunitats/muni/[code]/route"');
+    expect(src).toContain('_impl/oportunitats/comparador/route"');
+    expect(src).toContain('_impl/oportunitats/informe/route"');
+    expect(src).toContain('_impl/admin/oportunitats/route"');
+    expect(src).toContain('_impl/admin/oportunitats/recalc/route"');
+  });
+
+  test("cap Serverless Function nova: vercel.json amb els mateixos 8 crons (cap de nou)", () => {
+    const src = readFileSync(new URL("../vercel.json", import.meta.url), "utf8");
+    const n = (src.match(/"path"/g) ?? []).length;
+    expect(n).toBe(8); // els crons existents; l'IOC va al pas 4 del cron rental-share
+  });
+
+  test("cron rental-share: pas 4 IOC amb try/catch que mai tomba el cron", () => {
+    const src = readFileSync(new URL("../src/app/api/_impl/cron/rental-share/route.ts", import.meta.url), "utf8");
+    expect(src).toContain("recalcOpportunityScores");
+    expect(src).toContain("steps.ioc");
+  });
+
+  test("migració ADDITIVA amb capçalera obligatòria i cap DROP/ALTER", () => {
+    const sql = readFileSync(
+      new URL("../prisma/migrations/20270102140000_detector_oportunitats_ioc/migration.sql", import.meta.url),
+      "utf8",
+    );
+    expect(sql).toContain("Migració ADDITIVA");
+    expect(sql).toContain("CREATE TABLE \"OpportunityScore\"");
+    expect(sql).toContain("CREATE TABLE \"OpportunityConfig\"");
+    // cap sentència destructiva (s'ignoren les línies de comentari --)
+    const statements = sql.split("\n").filter((l) => !l.trim().startsWith("--"));
+    for (const st of statements) {
+      expect(st.toUpperCase()).not.toContain("DROP ");
+      expect(st.toUpperCase()).not.toMatch(/\bALTER\b/);
+    }
+  });
+
+  test("update_all.sh enganxat al recàlcul IOC (pas 5)", () => {
+    const src = readFileSync(new URL("../scripts/update_all.sh", import.meta.url), "utf8");
+    expect(src).toContain("recalc_oportunitats");
+  });
+
+  test("plans: flag oportunitats (PRO true, FREE false) + etiqueta del diff", () => {
+    expect(PLANS.PRO.features.oportunitats).toBe(true);
+    expect(PLANS.FREE.features.oportunitats).toBe(false);
+    expect(DIFF_LABELS.oportunitats[0]).toContain("Oportunitats");
+  });
+
+  test("sitemap: /oportunitats indexable + pàgina fina amb HashBridge", () => {
+    const sm = readFileSync(new URL("../src/app/sitemap.ts", import.meta.url), "utf8");
+    expect(sm).toContain("/oportunitats");
+    const page = readFileSync(new URL("../src/app/oportunitats/page.tsx", import.meta.url), "utf8");
+    expect(page).toContain('HashBridge to="/#/oportunitats"');
+  });
+
+  test("CI: la matriu inclou oportunitat_ioc (un procés per fitxer)", () => {
+    const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+    expect(ci).toContain("oportunitat_ioc");
+  });
+
+  test("les rutes de LECTURA no escriuen res a la BD (cap event/quota per visita)", () => {
+    const ranking = readFileSync(new URL("../src/app/api/_impl/oportunitats/ranking/route.ts", import.meta.url), "utf8");
+    const muni = readFileSync(new URL("../src/app/api/_impl/oportunitats/muni/[code]/route.ts", import.meta.url), "utf8");
+    for (const src of [ranking, muni]) {
+      expect(src).not.toContain("recordUsage");
+      expect(src).not.toContain("subscriptionUsage");
+      expect(src).not.toContain(".create(");
+      expect(src).not.toContain(".update(");
+    }
   });
 });
