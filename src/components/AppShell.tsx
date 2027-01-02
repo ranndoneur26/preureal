@@ -25,6 +25,9 @@ import ComFuncionaView from "@/components/views/ComFuncionaView";
 // v85 fase 1 — Eines del llogater (NO va al menú superior, decisió de
 // l'encàrrec: s'enllaça des de la guia i del peu).
 import EinesView from "@/components/views/EinesView";
+// v92 — Simulador d'inversió inmobiliària (mòdul PRO, mostra aprovada per
+// Marc: calculadora de yield bruta/neta + connexió amb la renta registrada).
+import SimuladorView from "@/components/views/SimuladorView";
 import SubscriptionResultView from "@/components/views/SubscriptionResultView";
 import ReportResultView from "@/components/views/ReportResultView";
 import CookieConsent from "@/components/CookieConsent";
@@ -142,6 +145,8 @@ export default function AppShell() {
           {view === "/guia" && <GuiaView />}
           {view === "/com-funciona" && <ComFuncionaView />}
           {view === "/eines" && <EinesView />}
+          {/* v92 — Simulador d'inversió (PRO): calculadora + dades oficials */}
+          {view === "/simulador" && <SimuladorView />}
           {view === "/preus" && <PricingView />}
           {view === "/subscripcio/exit" && <SubscriptionResultView mode="exit" />}
           {view === "/subscripcio/cancelat" && <SubscriptionResultView mode="cancelat" />}
@@ -210,6 +215,7 @@ function Header({ route }: { route: string }) {
                     destí directe (view === "/consulta" més avall). */}
                 {link("/analitza", t.nav.analitza)}
                 {link("/estima", "Valora")}
+                {link("/simulador", "Simulador")}
                 {link("/mapa", t.nav.mapa)}
                 {link("/comparador", "Comparador")}
                 {link("/analisi", locale === "ca" ? "Anàlisi" : "Análisis")}
@@ -284,6 +290,7 @@ function Header({ route }: { route: string }) {
             <div id="mobile-nav" className="hidden md:hidden border-t border-line bg-cream px-4 py-3 flex-col gap-1">
               {link("/analitza", t.nav.analitza)}
               {link("/estima", "Valora")}
+              {link("/simulador", "Simulador")}
               {link("/mapa", t.nav.mapa)}
               {link("/comparador", "Comparador")}
               {link("/analisi", locale === "ca" ? "Anàlisi" : "Análisis")}
@@ -347,6 +354,7 @@ function Footer() {
                   {footLink("/eines", ca ? "Eines del llogater" : "Herramientas para el inquilino")}
                   {footLink("/analitza", ca ? "Consulta el preu real registrat" : "Consulta el precio real registrado")}
                   {footLink("/estima", ca ? "Valora el lloguer del teu habitatge" : "Valora el alquiler de tu vivienda")}
+                  {footLink("/simulador", ca ? "Simulador d'inversió inmobiliària" : "Simulador de inversión inmobiliaria")}
                   {footLink("/mapa", t.nav.mapa)}
                   {footLink("/comparador", "Comparador")}
                   {footLink("/analisi", ca ? "Anàlisi del mercat" : "Análisis del mercado")}

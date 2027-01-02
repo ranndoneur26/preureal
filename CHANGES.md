@@ -2,6 +2,61 @@
 
 Data: 2026-11-03 · Base: v0.5.0 (v9) + alineació d'arquitectura + Fase 1 completa
 
+## v92 · SIMULADOR D'INVERSIÓ INOBILIÀRIA (mòdul PRO) — 2027-01-02
+
+Nou mòdul PRO amb les funcions EXACTES de la mostra aprovada per Marc (muestra.jpg):
+calculadora de yield bruta i neta amb 4 inputs (preu de compra, renta mensual,
+despeses anuals, inversió en reforma), resultats grossos en verd, «Restableix
+l'exemple» (180.000/950/1.800/10.000 → 6,00 % / 5,05 % de la mostra) i la
+connexió amb les dades Preureal en 5 passos: tria municipi → renta REGISTRADA
+oficial (fiances Incasòl, període + variació interanual) → preu de compra →
+yield de referència → comparativa entre municipis (fins a 6, mateixa inversió,
+renta oficial de cadascun, ordenada per yield neta).
+
+- **Fórmules de la mostra (verificades exactes)**: inversió total = compra +
+  reforma; bruta = renta×12/inversió total; neta = (renta×12 − despeses)/inversió
+  total. La neta NOMÉS resta les despeses introduïdes: sempre es declara que NO
+  inclou impostos, finançament, vacant ni altres costos, i que no és una valoració.
+- **`src/lib/simulador-inversio.ts` PUR**: yieldCalc (arrodoniments a 2
+  decimals), variationPct (null honest si manca dada), parseSimuladorBody
+  (rangs i modes sanificats), effectiveRent (fiança municipal → referència de
+  comarca marcada), buildCompareRow, EXAMPLE/MAX_COMPARE=6. La vista i la ruta
+  comparteixen la MATEIXA funció: el que es veu és el que és.
+- **`POST /api/simulador`**: sessió verificada + rate-limit 30/min + gate
+  `simuladorInversio` del pla (403 PLAN_REQUIRED PRO). Modes MANUAL i MUNICIPAL
+  (422 NO_DATA honest si el municipi no té cap dada; 404 si no existeix;
+  compareCodes fins a 6 amb dedup). **CAP escriptura a la BD** (restricció de
+  Marc): només lectures de Municipality — cap Event, cap quota, cap
+  emmagatzematge; verificat per tests (S7) i QA real (files Event i municipis
+  intactes abans/després de totes les crides).
+- **Flag additiu `simuladorInversio`** a PLANS (FREE false / PRO true, patró
+  PlanSetting merge: l'admin el pot retocar sense desplegar; la fila PRO de
+  producció no el té → default del codi). DIFF_LABELS per al canvi de pla.
+- **UI**: SimuladorView (#/simulador) amb candau PRO (patró ValuationPanel),
+  recàlcul INSTANT mentre s'escriu, cerca de municipis (debounce 220 ms,
+  /api/municipalities), targeta de context amb renta oficial + variació +
+  contractes + ZMRT, comparativa amb xips eliminables i taula. Enllaç «Simulador»
+  al menú superior (desktop + mòbil, després de «Valora») i al peu (Producte).
+  Landing real indexable /simulador (HashBridge + metadata) i entrada al
+  sitemap. Bullet nou a la targeta de Pro (13 feats) i FAQ honesta (8 entrades)
+  amb què mesura el simulador i el que NO inclou.
+- **Tests**: simulador_inversio NOU (41: S1 fórmules de la mostra exactes, S2
+  variació, S3 sanificació, S4 comparativa pures, S5 flags i publicació, S6
+  rutes amb mocks 401/403/400/404/422/200 modes/comparativa/PREMIUM→PRO, S7
+  cablejament i zero escriptures) + matriu CI 35 fitxers; plans_fase1 (FAQ 8) i
+  plans_fase2 (13 bullets) actualitzats al contracte nou (mai desactivats).
+- **QA real PG local (947 municipis reals)**: HTTP 31/31 (flag als plans, 401/403
+  FREE, mostra exacta 6,00/5,05, Manresa 584,7 amb període i variació +5,8 %,
+  Bassella ref comarca 612 marcada, BAD_PRICE/NO_MODE/404, comparativa 4 munis
+  ordenada amb BCN 7,17/6,22 primera, landing 200, i CAP escriptura: events
+  5→5, municipis 947→947) · navegador 31/31 vs build producció (candau anònim,
+  mostra PRO exacta, recàlcul instant 5,43 %, reset, cerca Manresa amb
+  autoomplert 585 i context oficial, comparativa BCN primera fila, FREE candau,
+  menú + peu, mòbil 390x844, 0 consola).
+- **Cap canvi de base de dades**: cap esquema, cap migració, cap escriptura.
+  Rutes existents i dispatcher regenerat (+1: /api/simulador). Cap dependència
+  nova.
+
 ## v91 · UNIFICACIÓ DE PLANS: Free + Pro Agents (desaparició de Premium) — 2027-01-02
 
 Execució del prompt maestro d'unificació (FASE 1 auditoria + FASE 2 arquitectura

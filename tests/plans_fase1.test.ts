@@ -118,11 +118,11 @@ describe("P3 — i18n v91: Gratuït publicat (ca/es simètrics)", () => {
     }
   });
 
-  test("v91: FAQ present a ca/es amb les 7 preguntes (P4/P1 declarats com a pendents, mai simulats)", () => {
+  test("v91: FAQ present a ca/es amb les 8 preguntes (P4/P1 declarats com a pendents, mai simulats; v92: +simulador d'inversió)", () => {
     for (const loc of ["ca", "es"] as const) {
       const faq = (STRINGS as any)[loc].plans.faq;
       expect(Array.isArray(faq)).toBe(true);
-      expect(faq.length).toBe(7);
+      expect(faq.length).toBe(8);
       for (const f of faq) {
         expect(typeof f.q).toBe("string");
         expect(typeof f.a).toBe("string");

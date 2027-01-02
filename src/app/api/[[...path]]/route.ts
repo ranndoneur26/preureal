@@ -99,6 +99,7 @@ import * as h_reports_shop_download from "../_impl/reports/shop/download/route";
 import * as h_reports_shop_return from "../_impl/reports/shop/return/route";
 import * as h_reports_summary from "../_impl/reports/summary/route";
 import * as h_root from "../_impl/root/route";
+import * as h_simulador from "../_impl/simulador/route";
 import * as h_stripe_checkout from "../_impl/stripe/checkout/route";
 import * as h_stripe_demo from "../_impl/stripe/demo/route";
 import * as h_stripe_portal from "../_impl/stripe/portal/route";
@@ -215,6 +216,7 @@ const TABLE: Array<{ seg: string[]; h: Record<string, Handler | unknown> }> = [
   { seg: ["reports", "shop", "return"], h: h_reports_shop_return },
   { seg: ["reports", "summary"], h: h_reports_summary },
   { seg: ["root"], h: h_root },
+  { seg: ["simulador"], h: h_simulador },
   { seg: ["stripe", "checkout"], h: h_stripe_checkout },
   { seg: ["stripe", "demo"], h: h_stripe_demo },
   { seg: ["stripe", "portal"], h: h_stripe_portal },

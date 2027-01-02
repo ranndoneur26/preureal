@@ -24,6 +24,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/com-funciona`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     // v85 fase 1 — Eines del llogater (gratuït i sense registre, indexable)
     { url: `${base}/eines`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
+    // v92 — Simulador d'inversió inmobiliària (mòdul PRO, landing indexable)
+    { url: `${base}/simulador`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${base}/lloguer`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
   ];
   try {
